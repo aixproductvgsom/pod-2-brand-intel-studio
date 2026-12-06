@@ -1,0 +1,16 @@
+{
+    "brand_name": "Zestleaf FMCG",
+    "approved_colors": {
+        "primary": "#1B4332",
+        "background": "#F4EFE6",
+        "accent": "#E07A5F",
+        "text": "#1F2933"
+    },
+    "forbidden_words": [
+        "100% natural",
+        "cures",
+        "clinically proven",
+        "zero side effects",
+        "best in India"
+    ]
+}
