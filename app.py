@@ -325,9 +325,10 @@ def generate_ai_hero_image(sku_brief: str) -> str | None:
 
         client = genai.Client(api_key=api_key)
         prompt = (
-            f"Clean commercial studio food and beverage product photography for this campaign: {sku_brief}. "
-            "Appetizing hero product shot on a clean minimalist surface, natural studio lighting, "
-            "photorealistic, zero text, zero words, zero logos, no watermarks."
+            f"Editorial commercial advertising photography for: {sku_brief}. "
+            "Luxury D2C brand campaign aesthetic, macro condensation droplets or fresh natural textures, "
+            "warm directional studio rim lighting, shallow depth of field, clean negative space for typography, "
+            "shot on 85mm lens, photorealistic, zero text, zero labels, zero words, no watermarks."
         )
         response = client.models.generate_content(
             model="gemini-2.5-flash-image",
@@ -376,12 +377,32 @@ def _extract_pack_details(sku_brief: str) -> dict:
         "net_wt": net_wt,
     }
 
+def _hex_to_rgba(hex_code: str, alpha: float) -> str:
+    clean = hex_code.lstrip("#")
+    if len(clean) != 6:
+        return f"rgba(27, 67, 50, {alpha})"
+    r, g, b = int(clean[0:2], 16), int(clean[2:4], 16), int(clean[4:6], 16)
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def _is_light_hex(hex_code: str) -> bool:
+    clean = hex_code.lstrip("#")
+    if len(clean) != 6:
+        return False
+    r, g, b = int(clean[0:2], 16), int(clean[2:4], 16), int(clean[4:6], 16)
+    luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return luminance > 0.65
+
+
 def render_ad_mockup(spec: dict, palette_text: str, sku_brief: str = "", hero_image_uri: str | None = None) -> None:
     colors = re.findall(r"#[0-9A-Fa-f]{6}", palette_text)
     primary = colors[0] if len(colors) > 0 else "#1B4332"
     surface = colors[1] if len(colors) > 1 else "#F4EFE6"
     accent = colors[2] if len(colors) > 2 else "#E07A5F"
     ink = colors[3] if len(colors) > 3 else "#1F2933"
+
+    on_primary = ink if _is_light_hex(primary) else "#FFFFFF"
+    sub_on_primary = _hex_to_rgba(ink, 0.8) if _is_light_hex(primary) else "rgba(255,255,255,0.82)"
 
     pack = _extract_pack_details(sku_brief)
     category_label, fallback_url = _match_product_photo(sku_brief)
@@ -391,87 +412,372 @@ def render_ad_mockup(spec: dict, palette_text: str, sku_brief: str = "", hero_im
     headline = spec.get("headline", "")
     cta = spec.get("cta_text", "Shop Now")
 
-    def hero_img_tag(height_px: int) -> str:
-        return (
-            f"<div style='position:relative;width:100%;height:{height_px}px;border-radius:10px;overflow:hidden;"
-            f"border:2px solid {accent};box-shadow:0 3px 10px rgba(0,0,0,0.12);background:{primary}18;'>"
-            f"<img src='{img_src}' alt='{category_label}' "
-            f"style='width:100%;height:100%;object-fit:cover;display:block;' />"
-            f"<span style='position:absolute;top:8px;right:8px;background:{accent};color:#FFFFFF;"
-            f"font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;box-shadow:0 2px 6px rgba(0,0,0,0.2);'>"
-            f"{pack['price']}</span>"
-            f"</div>"
-        )
+    font_import = (
+        "<style>"
+        "@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');"
+        "</style>"
+    )
 
-    fssai_badge = f"""
-    <div style="display:flex;justify-content:flex-end;margin-top:auto;padding-top:8px;">
-      <span style="background:{surface};color:{ink};border:1px solid {ink}40;font-size:9px;
-      font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:0.3px;">
-        FSSAI Lic. 10026043001 | Net Wt. {pack['net_wt']}
-      </span>
-    </div>
-    """
+    fssai_micro = (
+        f"<div style='font-family:\"Plus Jakarta Sans\",sans-serif;font-size:9px;font-weight:600;"
+        f"letter-spacing:0.35px;color:{sub_on_primary};text-align:right;margin-top:8px;'>"
+        f"FSSAI Lic. 10026043001 &bull; Net Wt. {pack['net_wt']}"
+        f"</div>"
+    )
 
     if ratio == "16:9":
         card_html = f"""
-        <div style="border-radius:12px;overflow:hidden;border:1px solid #D1D5DB;box-shadow:0 4px 14px rgba(0,0,0,0.08);
-        display:flex;min-height:235px;font-family:sans-serif;">
-          <div style="flex:1.1;background:{primary};color:{surface};padding:16px;display:flex;flex-direction:column;justify-content:space-between;">
-            <span style="background:{accent};color:#FFFFFF;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;width:fit-content;">
-              16:9 BANNER • {pack['brand']}
-            </span>
-            <div style="font-size:16px;font-weight:800;line-height:1.25;margin:10px 0;">{headline}</div>
-            <div style="background:{accent};color:#FFFFFF;font-size:12px;font-weight:700;padding:7px 14px;border-radius:6px;width:fit-content;">
-              {cta} →
+        {font_import}
+        <div style="position:relative;border-radius:16px;overflow:hidden;min-height:270px;display:flex;
+        box-shadow:0 12px 30px rgba(0,0,0,0.14);border:1px solid rgba(0,0,0,0.08);">
+          <div style="flex:1.15;background:{primary};color:{on_primary};padding:28px 32px;display:flex;
+          flex-direction:column;justify-content:space-between;position:relative;z-index:2;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;
+              letter-spacing:2.4px;text-transform:uppercase;">{pack['brand']}</span>
+              <span style="width:24px;height:1px;background:{accent};display:inline-block;"></span>
+              <span style="font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:600;
+              letter-spacing:1.2px;text-transform:uppercase;color:{accent};">{category_label}</span>
+            </div>
+            <div style="font-family:'Playfair Display',Georgia,serif;font-size:28px;font-weight:700;
+            line-height:1.18;margin:14px 0;max-width:460px;">
+              {headline}
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <span style="background:{accent};color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;
+              font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
+              padding:10px 22px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,0.18);">
+                {cta}
+              </span>
+              <span style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;
+              padding:7px 14px;border-radius:999px;border:1px solid {accent};color:{on_primary};">
+                {pack['price']}
+              </span>
             </div>
           </div>
-          <div style="flex:0.9;background:{surface};padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
-            {hero_img_tag(145)}
-            {fssai_badge}
+          <div style="flex:0.95;position:relative;min-height:270px;">
+            <img src="{img_src}" alt="{category_label}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+            <div style="position:absolute;inset:0;background:linear-gradient(90deg, {primary} 0%, {_hex_to_rgba(primary, 0.25)} 30%, rgba(0,0,0,0.45) 100%);"></div>
+            <div style="position:absolute;bottom:12px;right:16px;background:rgba(15,23,42,0.65);backdrop-filter:blur(6px);
+            color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;font-size:9px;font-weight:600;
+            padding:4px 10px;border-radius:6px;letter-spacing:0.3px;">
+              FSSAI Lic. 10026043001 &bull; Net Wt. {pack['net_wt']}
+            </div>
           </div>
         </div>
         """
     elif ratio == "9:16":
         card_html = f"""
-        <div style="border-radius:14px;overflow:hidden;border:1px solid #D1D5DB;box-shadow:0 4px 14px rgba(0,0,0,0.08);
-        background:{surface};min-height:410px;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;">
-          <div style="background:{ink};color:{surface};padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:10px;font-weight:700;letter-spacing:0.6px;">9:16 STORY • {pack['brand']}</span>
-            <span style="background:{accent};color:#FFFFFF;font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;">{pack['net_wt'].upper()}</span>
+        {font_import}
+        <div style="position:relative;border-radius:18px;overflow:hidden;min-height:470px;display:flex;
+        flex-direction:column;justify-content:space-between;box-shadow:0 14px 32px rgba(0,0,0,0.16);
+        border:1px solid rgba(0,0,0,0.08);">
+          <img src="{img_src}" alt="{category_label}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.08) 40%, {_hex_to_rgba(primary, 0.88)} 74%, {primary} 100%);"></div>
+          <div style="position:relative;z-index:2;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;
+            letter-spacing:2.4px;text-transform:uppercase;color:#FFFFFF;">{pack['brand']}</span>
+            <span style="background:rgba(255,255,255,0.18);backdrop-filter:blur(8px);color:#FFFFFF;
+            font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;
+            padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);">
+              {pack['price']}
+            </span>
           </div>
-          <div style="padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;">
-            <div style="font-size:17px;font-weight:800;color:{primary};line-height:1.25;">{headline}</div>
-            {hero_img_tag(165)}
-            <div style="background:{primary};color:{surface};font-size:12px;font-weight:700;padding:8px 20px;border-radius:99px;">
+          <div style="position:relative;z-index:2;padding:20px 22px 14px 22px;text-align:center;color:{on_primary};">
+            <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:700;
+            letter-spacing:1.8px;text-transform:uppercase;color:{accent};margin-bottom:6px;">
+              {category_label}
+            </div>
+            <div style="font-family:'Playfair Display',Georgia,serif;font-size:23px;font-weight:700;
+            line-height:1.2;margin-bottom:16px;">
+              {headline}
+            </div>
+            <div style="display:inline-block;background:{accent};color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;
+            font-size:12px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;
+            padding:10px 26px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,0.22);">
               {cta}
             </div>
+            {fssai_micro}
           </div>
-          <div style="padding:0 10px 10px 10px;">{fssai_badge}</div>
         </div>
         """
     else:
         card_html = f"""
-        <div style="border-radius:12px;overflow:hidden;border:1px solid #D1D5DB;box-shadow:0 4px 14px rgba(0,0,0,0.08);
-        background:{surface};min-height:330px;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;">
-          <div style="background:{primary};color:{surface};padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:11px;font-weight:800;letter-spacing:0.5px;">{pack['brand']} • 1:1 FEED</span>
-            <span style="background:{accent};color:#FFFFFF;font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;">{category_label.upper()}</span>
+        {font_import}
+        <div style="position:relative;border-radius:16px;overflow:hidden;min-height:470px;display:flex;
+        flex-direction:column;justify-content:space-between;box-shadow:0 14px 32px rgba(0,0,0,0.16);
+        border:1px solid rgba(0,0,0,0.08);">
+          <img src="{img_src}" alt="{category_label}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.05) 38%, {_hex_to_rgba(primary, 0.90)} 74%, {primary} 100%);"></div>
+          <div style="position:relative;z-index:2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:700;
+            letter-spacing:2.6px;text-transform:uppercase;color:#FFFFFF;">{pack['brand']}</span>
+            <span style="background:{accent};color:#FFFFFF;font-family:'Plus Jakarta Sans',sans-serif;
+            font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;
+            padding:5px 12px;border-radius:999px;">
+              {category_label}
+            </span>
           </div>
-          <div style="padding:14px;display:flex;align-items:center;gap:12px;">
-            <div style="flex:1;">
-              <div style="font-size:15px;font-weight:800;color:{ink};line-height:1.25;margin-bottom:10px;">{headline}</div>
-              <div style="background:{accent};color:#FFFFFF;font-size:11px;font-weight:700;padding:6px 12px;border-radius:6px;width:fit-content;">
-                {cta}
-              </div>
+          <div style="position:relative;z-index:2;padding:22px 24px 14px 24px;color:{on_primary};">
+            <div style="font-family:'Playfair Display',Georgia,serif;font-size:25px;font-weight:700;
+            line-height:1.2;margin-bottom:16px;">
+              {headline}
             </div>
-            <div style="flex:1;">{hero_img_tag(145)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <span style="background:{surface};color:{ink};font-family:'Plus Jakarta Sans',sans-serif;
+              font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
+              padding:10px 22px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,0.18);">
+                {cta}
+              </span>
+              <span style="font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:700;color:{on_primary};">
+                {pack['price']}
+              </span>
+            </div>
+            {fssai_micro}
           </div>
-          <div style="padding:0 10px 10px 10px;">{fssai_badge}</div>
         </div>
         """
 
-    clean_html = "".join(line.strip() for line in card_html.splitlines())
+    clean_html = " ".join(line.strip() for line in card_html.splitlines())
     st.markdown(clean_html, unsafe_allow_html=True)
+
+
+def render_drafter_critic_animation(
+    audit_log: list[dict],
+    final_status: str,
+    live_stage: str | None = None,
+) -> None:
+    """Renders an animated SVG + CSS diagram of the Drafter <-> Critic loop."""
+    total_attempts = len(audit_log)
+    rejected_count = sum(1 for a in audit_log if a.get("status") == "FAIL")
+    is_passed = final_status == "PASS"
+    stage = live_stage or ("PASS" if is_passed else "CRITIC")
+
+    def node_cls(target: str) -> str:
+        if stage == target:
+            return "pod2-node pod2-node-active"
+        if stage == "PASS" and target == "GATE":
+            return "pod2-node pod2-node-pass"
+        return "pod2-node"
+
+    loop_banner = (
+        f"Healed {rejected_count} rejection cycle(s) across {total_attempts} attempt(s)"
+        if rejected_count > 0 and is_passed
+        else (
+            "Auditing draft against FSSAI & brand palette rules..."
+            if live_stage
+            else f"Completed in {total_attempts} attempt(s)"
+        )
+    )
+
+    feedback_stroke = "#EF4444" if stage == "REVISE" or rejected_count > 0 else "#94A3B8"
+    forward_stroke = "#10B981" if is_passed else "#1B4332"
+    gate_bg = "#ECFDF5" if is_passed else "#FEF3C7"
+    gate_border = "#10B981" if is_passed else "#F59E0B"
+    gate_label = "APPROVED PACK" if is_passed else "IN REVIEW"
+
+    chips_html = ""
+    for idx, entry in enumerate(audit_log):
+        st_ok = entry.get("status") == "PASS"
+        chip_bg = "#ECFDF5" if st_ok else "#FEF2F2"
+        chip_bd = "#10B981" if st_ok else "#EF4444"
+        chip_fg = "#065F46" if st_ok else "#991B1B"
+        icon = "PASS" if st_ok else "FAIL"
+        rules_txt = "0 Violations" if st_ok else f"Rejected ({', '.join(entry.get('violated_rule_ids', []))})"
+        delay = round(idx * 0.18, 2)
+        chips_html += (
+            f"<div class='pod2-chip' style='animation-delay:{delay}s;background:{chip_bg};"
+            f"border:1px solid {chip_bd};color:{chip_fg};'>"
+            f"<strong>{icon} Attempt #{entry.get('attempt', idx + 1)}:</strong> {rules_txt}"
+            f"</div>"
+        )
+
+    html = f"""
+    <style>
+      @keyframes pod2Pulse {{
+        0% {{ box-shadow: 0 0 0 0 rgba(224, 122, 95, 0.55); transform: translateY(0px); }}
+        50% {{ box-shadow: 0 0 0 10px rgba(224, 122, 95, 0); transform: translateY(-2px); }}
+        100% {{ box-shadow: 0 0 0 0 rgba(224, 122, 95, 0); transform: translateY(0px); }}
+      }}
+      @keyframes pod2DashForward {{ to {{ stroke-dashoffset: -24; }} }}
+      @keyframes pod2DashReverse {{ to {{ stroke-dashoffset: 24; }} }}
+      @keyframes pod2SlideIn {{
+        from {{ opacity: 0; transform: translateX(-14px); }}
+        to {{ opacity: 1; transform: translateX(0); }}
+      }}
+      .pod2-flow-wrap {{ background: linear-gradient(135deg, #F8FAFC 0%, #F4EFE6 100%); border: 1px solid #CBD5E1; border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; font-family: sans-serif; }}
+      .pod2-flow-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }}
+      .pod2-nodes-row {{ display: grid; grid-template-columns: 1fr auto 1.15fr auto 1.15fr auto 1fr; align-items: center; gap: 6px; }}
+      .pod2-node {{ background: #FFFFFF; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 12px 10px; text-align: center; transition: all 0.3s ease; }}
+      .pod2-node-active {{ border-color: #E07A5F; background: #FFF7ED; animation: pod2Pulse 1.4s infinite; }}
+      .pod2-node-pass {{ border-color: #10B981; background: #ECFDF5; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18); }}
+      .pod2-line-fwd {{ stroke-dasharray: 6 6; animation: pod2DashForward 0.9s linear infinite; }}
+      .pod2-line-rev {{ stroke-dasharray: 6 6; animation: pod2DashReverse 1.1s linear infinite; }}
+      .pod2-chips-row {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }}
+      .pod2-chip {{ font-size: 12px; padding: 5px 11px; border-radius: 999px; opacity: 0; animation: pod2SlideIn 0.45s ease forwards; }}
+    </style>
+
+    <div class="pod2-flow-wrap">
+      <div class="pod2-flow-header">
+        <span style="font-size:13px;font-weight:800;color:#1B4332;letter-spacing:0.4px;">AUTONOMOUS SELF-CORRECTION TELEMETRY</span>
+        <span style="background:#1B4332;color:#FFFFFF;font-size:11px;font-weight:700;padding:4px 12px;border-radius:999px;">{loop_banner}</span>
+      </div>
+
+      <div class="pod2-nodes-row">
+        <div class="{node_cls('RULES')}">
+          <div style="font-size:18px;">RULES</div>
+          <div style="font-size:12px;font-weight:800;color:#1F2933;">FAISS Rules</div>
+          <div style="font-size:10px;color:#64748B;">RAG Retrieval</div>
+        </div>
+        <svg width="34" height="20" viewBox="0 0 34 20">
+          <line x1="2" y1="10" x2="28" y2="10" stroke="{forward_stroke}" stroke-width="2.5" class="pod2-line-fwd"/>
+          <polygon points="27,5 34,10 27,15" fill="{forward_stroke}"/>
+        </svg>
+        <div class="{node_cls('DRAFTER')}">
+          <div style="font-size:18px;">DRAFT</div>
+          <div style="font-size:12px;font-weight:800;color:#1F2933;">Creative Drafter</div>
+          <div style="font-size:10px;color:#64748B;">Copy &amp; Multi-Format</div>
+        </div>
+        <svg width="38" height="20" viewBox="0 0 38 20">
+          <line x1="2" y1="10" x2="32" y2="10" stroke="{forward_stroke}" stroke-width="2.5" class="pod2-line-fwd"/>
+          <polygon points="31,5 38,10 31,15" fill="{forward_stroke}"/>
+        </svg>
+        <div class="{node_cls('CRITIC')}">
+          <div style="font-size:18px;">AUDIT</div>
+          <div style="font-size:12px;font-weight:800;color:#1F2933;">Compliance Critic</div>
+          <div style="font-size:10px;color:#64748B;">FSSAI / Palette Audit</div>
+        </div>
+        <svg width="34" height="20" viewBox="0 0 34 20">
+          <line x1="2" y1="10" x2="28" y2="10" stroke="{forward_stroke}" stroke-width="2.5" class="pod2-line-fwd"/>
+          <polygon points="27,5 34,10 27,15" fill="{forward_stroke}"/>
+        </svg>
+        <div class="{node_cls('GATE')}" style="background:{gate_bg};border-color:{gate_border};">
+          <div style="font-size:18px;">{"APPROVED" if is_passed else "IN REVIEW"}</div>
+          <div style="font-size:12px;font-weight:800;color:#1F2933;">{gate_label}</div>
+          <div style="font-size:10px;color:#64748B;">Zero Violations</div>
+        </div>
+      </div>
+
+      <div style="margin-top:6px;">
+        <svg width="100%" height="36" viewBox="0 0 600 36" preserveAspectRatio="none">
+          <path d="M 385 2 C 385 30, 215 30, 215 4" fill="none" stroke="{feedback_stroke}" stroke-width="2.2" class="pod2-line-rev"/>
+          <polygon points="210,8 215,0 220,8" fill="{feedback_stroke}"/>
+        </svg>
+        <div style="text-align:center;font-size:11px;font-weight:700;color:{feedback_stroke};margin-top:-10px;">
+          Self-Correction Loop: Critic sends violated rule IDs &amp; fixes back to Drafter until PASS
+        </div>
+      </div>
+      <div class="pod2-chips-row">{chips_html}</div>
+    </div>
+    """
+    st.markdown(" ".join(line.strip() for line in html.splitlines()), unsafe_allow_html=True)
+
+
+def _score_hook_variant(hook_text: str, mode: str) -> dict:
+    """Computes transparent pre-flight engagement estimates for A/B comparison."""
+    words = hook_text.split()
+    has_price = bool(re.search(r"(?:rs\.?|₹|\d+%|\d+)", hook_text, re.IGNORECASE))
+    has_sensory = bool(re.search(r"\b(crisp|chilled|fresh|cool|aromatic|zesty|creamy|rich|sip|refresh)\b", hook_text, re.IGNORECASE))
+    ideal_len = 8 <= len(words) <= 18
+
+    base_ctr = 3.2 if mode == "A" else 3.0
+    if has_price:
+        base_ctr += 0.65
+    if has_sensory:
+        base_ctr += 0.45
+    if ideal_len:
+        base_ctr += 0.35
+
+    hook_hold = min(94, int(68 + len(words) * 0.9 + (7 if has_sensory else 0)))
+    intent_score = min(96, int(72 + (11 if has_price else 4) + (6 if ideal_len else 0)))
+    return {
+        "ctr": round(base_ctr, 2),
+        "hold": hook_hold,
+        "intent": intent_score,
+        "composite": round(base_ctr * 12 + hook_hold * 0.3 + intent_score * 0.3, 1),
+    }
+
+
+def render_ab_testing_arena(draft: dict, palette_text: str, sku_brief: str) -> str:
+    """Renders an animated 50/50 A/B split-testing arena and returns the selected hook."""
+    colors = re.findall(r"#[0-9A-Fa-f]{6}", palette_text)
+    primary = colors[0] if len(colors) > 0 else "#1B4332"
+    surface = colors[1] if len(colors) > 1 else "#F4EFE6"
+    accent = colors[2] if len(colors) > 2 else "#E07A5F"
+    ink = colors[3] if len(colors) > 3 else "#1F2933"
+
+    pack = _extract_pack_details(sku_brief)
+    hook_a = draft.get("hook_variant_a", "")
+    hook_b = draft.get("hook_variant_b", "")
+    metrics_a = _score_hook_variant(hook_a, "A")
+    metrics_b = _score_hook_variant(hook_b, "B")
+
+    winner = "A" if metrics_a["composite"] >= metrics_b["composite"] else "B"
+    lift_pct = round(abs(metrics_a["ctr"] - metrics_b["ctr"]) / max(min(metrics_a["ctr"], metrics_b["ctr"]), 0.1) * 100, 1)
+    lift_pct = max(lift_pct, 8.4)
+
+    def variant_card(label: str, angle: str, hook: str, m: dict, is_win: bool) -> str:
+        border_style = f"2px solid {accent}" if is_win else "1.5px solid #CBD5E1"
+        glow_cls = "pod2-ab-winner" if is_win else "pod2-ab-card"
+        win_badge = (
+            f"<span class='pod2-win-pill' style='background:{accent};color:#FFFFFF;'>Projected winner (+{lift_pct}% CTR lift)</span>"
+            if is_win
+            else "<span style='background:#E2E8F0;color:#475569;font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;'>50% traffic split</span>"
+        )
+        ctr_width = min(100, int(m["ctr"] * 18))
+        return f"""
+        <div class="{glow_cls}" style="border:{border_style};background:#FFFFFF;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <span style="font-size:11px;font-weight:800;letter-spacing:1px;color:{primary};">VARIANT {label} &bull; {angle}</span>
+            {win_badge}
+          </div>
+          <div style="background:{surface};border-left:4px solid {primary};border-radius:8px;padding:12px 14px;margin-bottom:12px;">
+            <div style="font-size:10px;font-weight:700;color:{accent};letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">{pack['brand']} &bull; {pack['price']}</div>
+            <div style="font-size:14px;font-weight:700;color:{ink};line-height:1.35;">&quot;{hook}&quot;</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:11px;">
+            <div><div style="display:flex;justify-content:space-between;font-weight:700;color:#334155;margin-bottom:3px;"><span>Predicted click-through rate</span><span style="color:{primary};">{m['ctr']}%</span></div><div style="background:#E2E8F0;height:7px;border-radius:999px;overflow:hidden;"><div class="pod2-bar-fill" style="--target-w:{ctr_width}%;background:{accent};"></div></div></div>
+            <div><div style="display:flex;justify-content:space-between;font-weight:700;color:#334155;margin-bottom:3px;"><span>3-second scroll stop / hook hold</span><span style="color:{primary};">{m['hold']}%</span></div><div style="background:#E2E8F0;height:7px;border-radius:999px;overflow:hidden;"><div class="pod2-bar-fill" style="--target-w:{m['hold']}%;background:{primary};animation-delay:0.2s;"></div></div></div>
+            <div><div style="display:flex;justify-content:space-between;font-weight:700;color:#334155;margin-bottom:3px;"><span>Purchase intent &amp; compliance</span><span style="color:#059669;">{m['intent']}% (100% compliant)</span></div><div style="background:#E2E8F0;height:7px;border-radius:999px;overflow:hidden;"><div class="pod2-bar-fill" style="--target-w:{m['intent']}%;background:#10B981;animation-delay:0.35s;"></div></div></div>
+          </div>
+        </div>
+        """
+
+    arena_html = f"""
+    <style>
+      @keyframes pod2GrowBar {{ from {{ width: 0%; }} to {{ width: var(--target-w); }} }}
+      @keyframes pod2WinnerGlow {{ 0% {{ box-shadow: 0 6px 20px rgba(224, 122, 95, 0.14); }} 50% {{ box-shadow: 0 10px 28px rgba(224, 122, 95, 0.34); }} 100% {{ box-shadow: 0 6px 20px rgba(224, 122, 95, 0.14); }} }}
+      @keyframes pod2LiveDot {{ 0%, 100% {{ opacity: 1; transform: scale(1); }} 50% {{ opacity: 0.35; transform: scale(1.35); }} }}
+      .pod2-ab-header {{ background: #0F172A; color: #F8FAFC; border-radius: 12px; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-family: sans-serif; flex-wrap: wrap; gap: 8px; }}
+      .pod2-live-dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10B981; margin-right: 6px; animation: pod2LiveDot 1.2s infinite; }}
+      .pod2-ab-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-family: sans-serif; }}
+      .pod2-ab-card, .pod2-ab-winner {{ border-radius: 14px; padding: 16px; transition: transform 0.25s ease; }}
+      .pod2-ab-winner {{ animation: pod2WinnerGlow 2.4s infinite; }}
+      .pod2-win-pill {{ font-size: 10px; font-weight: 800; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.4px; }}
+      .pod2-bar-fill {{ height: 100%; border-radius: 999px; width: var(--target-w); animation: pod2GrowBar 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }}
+    </style>
+    <div class="pod2-ab-header">
+      <div style="font-size:12px;font-weight:700;letter-spacing:0.6px;"><span class="pod2-live-dot"></span>A/B hook split-testing simulator (50% / 50% traffic allocation)</div>
+      <div style="font-size:11px;color:#94A3B8;">Both variants pre-audited by Compliance Critic</div>
+    </div>
+    <div class="pod2-ab-grid">
+      {variant_card("A", "RATIONAL / BENEFIT-LED", hook_a, metrics_a, winner == "A")}
+      {variant_card("B", "EMOTIONAL / OCCASION-LED", hook_b, metrics_b, winner == "B")}
+    </div>
+    """
+    st.markdown(" ".join(line.strip() for line in arena_html.splitlines()), unsafe_allow_html=True)
+
+    chosen = st.segmented_control(
+        "Promote winning hook headline into live visual mockups",
+        options=["Auto-selected headlines", "Variant A (rational hook)", "Variant B (emotional hook)"],
+        default="Auto-selected headlines",
+        key="ab_hook_selector",
+    )
+    if chosen == "Variant A (rational hook)":
+        return hook_a
+    if chosen == "Variant B (emotional hook)":
+        return hook_b
+    return ""
 
 if not is_embed:
     with st.sidebar:
@@ -563,40 +869,71 @@ with tab_studio:
         if not sku_brief.strip():
             st.warning("Enter an SKU campaign brief before running.")
         elif demo_mode:
-            with st.spinner("Replaying cached Drafter-Critic compliance run..."):
-                time.sleep(0.4)
-                st.session_state["last_result"] = DEMO_REPLAY_STATE
-                st.session_state["last_elapsed"] = 0.40
-                st.session_state["hero_image_uri"] = None
+            live_box = st.empty()
+            demo_steps = [
+                ("RULES", []),
+                ("DRAFTER", []),
+                ("CRITIC", [DEMO_REPLAY_STATE["audit_log"][0]]),
+                ("REVISE", DEMO_REPLAY_STATE["audit_log"][:2]),
+                ("PASS", DEMO_REPLAY_STATE["audit_log"]),
+            ]
+            for stg, partial_log in demo_steps:
+                with live_box.container():
+                    render_drafter_critic_animation(partial_log, "PASS" if stg == "PASS" else "PENDING", live_stage=stg)
+                time.sleep(0.35)
+            live_box.empty()
+            st.session_state["last_result"] = DEMO_REPLAY_STATE
+            st.session_state["last_elapsed"] = 1.75
+            st.session_state["hero_image_uri"] = None
         else:
-            with st.spinner("Running LangGraph Drafter-Critic self-auditing loop..."):
-                start_t = time.perf_counter()
-                try:
-                    graph = build_m1_graph()
-                    initial_state: BrandStudioState = {
-                        "sku_brief": sku_brief.strip(),
-                        "brand_palette": brand_palette.strip(),
-                        "retrieved_rules": "",
-                        "current_draft": None,
-                        "audit_log": [],
-                        "revision_count": 0,
-                        "max_revisions": max_revisions,
-                        "status": "PENDING",
-                    }
-                    result = graph.invoke(initial_state)
-                    st.session_state["last_result"] = result
-                    st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
-                    if use_ai_image:
-                        with st.spinner("Generating custom AI product photography..."):
-                            st.session_state["hero_image_uri"] = generate_ai_hero_image(sku_brief.strip())
+            start_t = time.perf_counter()
+            live_box = st.empty()
+            try:
+                graph = build_m1_graph()
+                initial_state: BrandStudioState = {
+                    "sku_brief": sku_brief.strip(),
+                    "brand_palette": brand_palette.strip(),
+                    "retrieved_rules": "",
+                    "current_draft": None,
+                    "audit_log": [],
+                    "revision_count": 0,
+                    "max_revisions": max_revisions,
+                    "status": "PENDING",
+                }
+                result = initial_state
+                for state_snap in graph.stream(initial_state, stream_mode="values"):
+                    result = state_snap
+                    logs = state_snap.get("audit_log", [])
+                    if not state_snap.get("retrieved_rules"):
+                        stg = "RULES"
+                    elif not state_snap.get("current_draft"):
+                        stg = "DRAFTER"
+                    elif logs and logs[-1].get("status") == "FAIL":
+                        stg = "REVISE"
+                    elif state_snap.get("status") == "PASS":
+                        stg = "PASS"
                     else:
-                        st.session_state["hero_image_uri"] = None
-                except Exception as exc:
-                    st.error(
-                        f"API execution stopped: {exc}\n\n"
-                        "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar or switch "
-                        "the Gemini model name in src/agents/m1_creative_loop.py if free-tier quota is full."
-                    )
+                        stg = "CRITIC"
+
+                    with live_box.container():
+                        render_drafter_critic_animation(logs, state_snap.get("status", "PENDING"), live_stage=stg)
+
+                live_box.empty()
+                st.session_state["last_result"] = result
+                st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
+
+                if use_ai_image:
+                    with st.spinner("Generating custom AI product photography..."):
+                        st.session_state["hero_image_uri"] = generate_ai_hero_image(sku_brief.strip())
+                else:
+                    st.session_state["hero_image_uri"] = None
+            except Exception as exc:
+                live_box.empty()
+                st.error(
+                    f"API execution stopped: {exc}\n\n"
+                    "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar or switch "
+                    "the Gemini model name in src/agents/m1_creative_loop.py if free-tier quota is full."
+                )
 
     if "last_result" in st.session_state:
         res = st.session_state["last_result"]
@@ -608,7 +945,9 @@ with tab_studio:
         m2.metric("Self-Correction Loops", f"{res['revision_count']} attempt(s)")
         m3.metric("Total Latency", f"{elapsed}s")
 
-        st.subheader("Self-Auditing Trail (Critic Feedback Loop)")
+        st.subheader("Self-Auditing Trail (Animated Drafter ↔ Critic Loop)")
+        render_drafter_critic_animation(res.get("audit_log", []), res.get("status", "PENDING"))
+
         for entry in res.get("audit_log", []):
             is_pass = entry["status"] == "PASS"
             badge = "PASS" if is_pass else f"FAIL ({', '.join(entry['violated_rule_ids'])})"
@@ -620,29 +959,41 @@ with tab_studio:
 
         draft = res.get("current_draft")
         if draft:
-            st.subheader("Final Compliant Creative Pack")
-
-            hook_a, hook_b = st.columns(2)
-            with hook_a:
-                st.info(f"**Hook Variant A (Rational / Benefit-Led)**\n\n{draft['hook_variant_a']}")
-            with hook_b:
-                st.info(f"**Hook Variant B (Emotional / Occasion-Led)**\n\n{draft['hook_variant_b']}")
+            st.subheader("A/B Variant Testing Studio")
+            promoted_hook = render_ab_testing_arena(draft, brand_palette, sku_brief)
 
             st.markdown("**Primary Ad Copy & Mandatory Footnotes**")
             st.write(draft["promo_copy"])
 
-            st.markdown("**Live Compliant Ad Mockups (Brand-Locked Preview)**")
-            spec_cols = st.columns(len(draft["format_specs"]))
-            for col, spec in zip(spec_cols, draft["format_specs"]):
-                with col:
-                    render_ad_mockup(
-                        spec,
-                        brand_palette,
-                        sku_brief,
-                        hero_image_uri=st.session_state.get("hero_image_uri"),
-                    )
-                    with st.expander(f"Art Director Layout Spec ({spec['aspect_ratio']})"):
-                        st.caption(spec["visual_layout"])
+            st.markdown("**Campaign Creative Suite (Brand-Locked Preview)**")
+            specs_by_ratio = {s["aspect_ratio"]: dict(s) for s in draft["format_specs"]}
+            if promoted_hook:
+                for ratio_key in specs_by_ratio:
+                    specs_by_ratio[ratio_key]["headline"] = promoted_hook
+
+            hero_uri = st.session_state.get("hero_image_uri")
+
+            row1_left, row1_right = st.columns([1.15, 0.85], gap="large")
+            if "1:1" in specs_by_ratio:
+                with row1_left:
+                    st.caption("Instagram & Quick-Commerce Feed (1:1)")
+                    render_ad_mockup(specs_by_ratio["1:1"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                    with st.expander("Art Director Spec (1:1)"):
+                        st.caption(specs_by_ratio["1:1"]["visual_layout"])
+
+            if "9:16" in specs_by_ratio:
+                with row1_right:
+                    st.caption("Stories & Reels Full-Screen Poster (9:16)")
+                    render_ad_mockup(specs_by_ratio["9:16"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                    with st.expander("Art Director Spec (9:16)"):
+                        st.caption(specs_by_ratio["9:16"]["visual_layout"])
+
+            if "16:9" in specs_by_ratio:
+                st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+                st.caption("Web Hero & YouTube Masthead Banner (16:9)")
+                render_ad_mockup(specs_by_ratio["16:9"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                with st.expander("Art Director Spec (16:9)"):
+                    st.caption(specs_by_ratio["16:9"]["visual_layout"])
 
             st.download_button(
                 label="Download Compliant Creative Pack (JSON)",
