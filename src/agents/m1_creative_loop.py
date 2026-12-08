@@ -1,3 +1,5 @@
+import os
+import random
 import time
 from pathlib import Path
 from typing import List, Literal, Optional, TypedDict
@@ -6,6 +8,7 @@ from dotenv import load_dotenv
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
+from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
@@ -65,24 +68,109 @@ def load_compliance_retriever(rules_path: str = "data/brand_guidelines/fmcg_clai
 # BLOCK 4: THE THREE WORKER NODES
 #======================================================
 
-MODEL_CANDIDATES = [
-    "gemini-3.5-flash-lite",
+FALLBACK_DEFAULT_POOL = [
     "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-3.5-flash",
 ]
+
+SKIP_KEYWORDS = (
+    "embedding",
+    "imagen",
+    "veo",
+    "tts",
+    "image",
+    "aqa",
+    "robotics",
+    "computer-use",
+    "deep-research",
+)
+
+
+def _model_priority(model_name: str) -> tuple[int, str]:
+    """Ranks fast, non-thinking Hydrogen/Neon/Flash pools first for structured loops."""
+    low = model_name.lower()
+    is_thinking = "thinking" in low
+    if "hydrogen" in low and not is_thinking:
+        return (0, low)
+    if "neon" in low and not is_thinking:
+        return (1, low)
+    if "flash-lite" in low:
+        return (2, low)
+    if "flash" in low and not is_thinking:
+        return (3, low)
+    if "hydrogen" in low or "neon" in low:
+        return (4, low)
+    return (5, low)
+
+
+def _get_live_model_candidates() -> list[str]:
+    """Discovers every generative Gemini model active on the current API key."""
+    api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return FALLBACK_DEFAULT_POOL
+    try:
+        from google import genai
+
+        client = genai.Client(api_key=api_key)
+        discovered = []
+        for m in client.models.list():
+            name = (getattr(m, "name", "") or "").replace("models/", "")
+            if not name.startswith("gemini-"):
+                continue
+            if any(skip in name.lower() for skip in SKIP_KEYWORDS):
+                continue
+            actions = getattr(m, "supported_actions", None) or []
+            if actions and "generateContent" not in actions:
+                continue
+            discovered.append(name)
+
+        ordered = sorted(set(discovered), key=_model_priority)
+        if ordered:
+            print(f"[LLM Router] Active models on key: {ordered}")
+            return ordered
+        return FALLBACK_DEFAULT_POOL
+    except Exception:
+        return FALLBACK_DEFAULT_POOL
+
+
+ACTIVE_MODELS = _get_live_model_candidates()
 
 
 def _build_structured_chain(schema):
-    chains = [
-        ChatGoogleGenerativeAI(
+    """Rotates across all active models (Hydrogen, Neon, Flash) with jittered backoff."""
+    chains = {
+        model_name: ChatGoogleGenerativeAI(
             model=model_name,
-            timeout=60,
+            timeout=50,
             max_retries=0,
         ).with_structured_output(schema)
-        for model_name in MODEL_CANDIDATES
-    ]
-    return chains[0].with_fallbacks(chains[1:])
+        for model_name in ACTIVE_MODELS
+    }
+
+    def _invoke_with_resilience(prompt_input, config=None):
+        last_err = None
+        max_rounds = 5
+        for round_idx in range(max_rounds):
+            for model_name, chain in chains.items():
+                try:
+                    return chain.invoke(prompt_input, config=config)
+                except Exception as exc:
+                    last_err = exc
+                    err_str = str(exc).upper()
+                    if any(auth in err_str for auth in ("401", "403", "API_KEY_INVALID", "PERMISSION_DENIED")):
+                        raise
+                    print(f"[LLM Router] {model_name} unavailable -> switching to next model...")
+                    time.sleep(0.35 + random.uniform(0.1, 0.35))
+
+            if round_idx < max_rounds - 1:
+                cooldown = (1.6 * (round_idx + 1)) + random.uniform(0.2, 0.7)
+                print(f"[LLM Router] Waiting {cooldown:.1f}s before retry round {round_idx + 2}...")
+                time.sleep(cooldown)
+
+        raise last_err
+
+    return RunnableLambda(_invoke_with_resilience)
+
 
 drafter_llm = _build_structured_chain(CreativePack)
 critic_llm = _build_structured_chain(CriticVerdict)
