@@ -65,13 +65,27 @@ def load_compliance_retriever(rules_path: str = "data/brand_guidelines/fmcg_clai
 # BLOCK 4: THE THREE WORKER NODES
 #======================================================
 
-llm = ChatGoogleGenerativeAI(
-    model="gemini-3.5-flash-lite",
-    timeout=90,
-    max_retries=0,
-)
-drafter_llm = llm.with_structured_output(CreativePack)
-critic_llm = llm.with_structured_output(CriticVerdict)
+MODEL_CANDIDATES = [
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.5-flash",
+]
+
+
+def _build_structured_chain(schema):
+    chains = [
+        ChatGoogleGenerativeAI(
+            model=model_name,
+            timeout=60,
+            max_retries=0,
+        ).with_structured_output(schema)
+        for model_name in MODEL_CANDIDATES
+    ]
+    return chains[0].with_fallbacks(chains[1:])
+
+drafter_llm = _build_structured_chain(CreativePack)
+critic_llm = _build_structured_chain(CriticVerdict)
 
 def retrieve_rules_node(state: BrandStudioState) -> dict:
     """Worker 1: Pull the matching compliance rules onto the clipboard."""
