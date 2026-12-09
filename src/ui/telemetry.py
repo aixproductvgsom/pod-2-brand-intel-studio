@@ -1,4 +1,156 @@
+# From Uiverse.io by dexter-st - https://uiverse.io/dexter-st/wicked-elephant-4
+# MIT License, Copyright (c) dexter-st
+
 import streamlit as st
+
+
+def render_generating_button_loader() -> None:
+    """Replaces the Generate & Audit button with the animated Generating bar while running."""
+    html = """
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600&display=swap');
+
+      .bmis-gen-btn-bar {
+        width: 100%;
+        height: 48px;
+        background: #0b0906;
+        border: 1px solid #27272a;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        margin: 0.25rem 0 0.75rem 0;
+        box-shadow: 0 6px 18px rgba(11, 9, 6, 0.22);
+      }
+
+      .bmis-gen-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 48px;
+        width: 240px;
+        font-family: "Poppins", sans-serif;
+        font-size: 1.25em;
+        font-weight: 600;
+        user-select: none;
+        color: #fff;
+      }
+
+      .bmis-gen-loader {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 100%;
+        z-index: 1;
+        background-color: transparent;
+        -webkit-mask: repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 6px,
+          black 7px,
+          black 8px
+        );
+        mask: repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 6px,
+          black 7px,
+          black 8px
+        );
+      }
+
+      .bmis-gen-loader::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-image:
+          radial-gradient(circle at 50% 50%, #ff0 0%, transparent 50%),
+          radial-gradient(circle at 45% 45%, #f00 0%, transparent 45%),
+          radial-gradient(circle at 55% 55%, #0ff 0%, transparent 45%),
+          radial-gradient(circle at 45% 55%, #0f0 0%, transparent 45%),
+          radial-gradient(circle at 55% 45%, #00f 0%, transparent 45%);
+        -webkit-mask: radial-gradient(
+          circle at 50% 50%,
+          transparent 0%,
+          transparent 10%,
+          black 25%
+        );
+        mask: radial-gradient(
+          circle at 50% 50%,
+          transparent 0%,
+          transparent 10%,
+          black 25%
+        );
+        animation:
+          bmis-gen-transform 2s infinite alternate,
+          bmis-gen-opacity 4s infinite;
+        animation-timing-function: cubic-bezier(0.6, 0.8, 0.5, 1);
+      }
+
+      @keyframes bmis-gen-transform {
+        0% { transform: translate(-55%); }
+        100% { transform: translate(55%); }
+      }
+
+      @keyframes bmis-gen-opacity {
+        0%, 100% { opacity: 0; }
+        15% { opacity: 1; }
+        65% { opacity: 0; }
+      }
+
+      .bmis-gen-letter {
+        display: inline-block;
+        opacity: 0;
+        animation: bmis-gen-letter-anim 4s infinite linear;
+        z-index: 2;
+      }
+
+      .bmis-gen-letter:nth-child(1) { animation-delay: 0.1s; }
+      .bmis-gen-letter:nth-child(2) { animation-delay: 0.205s; }
+      .bmis-gen-letter:nth-child(3) { animation-delay: 0.31s; }
+      .bmis-gen-letter:nth-child(4) { animation-delay: 0.415s; }
+      .bmis-gen-letter:nth-child(5) { animation-delay: 0.521s; }
+      .bmis-gen-letter:nth-child(6) { animation-delay: 0.626s; }
+      .bmis-gen-letter:nth-child(7) { animation-delay: 0.731s; }
+      .bmis-gen-letter:nth-child(8) { animation-delay: 0.837s; }
+      .bmis-gen-letter:nth-child(9) { animation-delay: 0.942s; }
+      .bmis-gen-letter:nth-child(10) { animation-delay: 1.047s; }
+
+      @keyframes bmis-gen-letter-anim {
+        0% { opacity: 0; }
+        5% {
+          opacity: 1;
+          text-shadow: 0 0 4px #fff;
+          transform: scale(1.1) translateY(-2px);
+        }
+        20% { opacity: 0.2; }
+        100% { opacity: 0; }
+      }
+    </style>
+
+    <div class="bmis-gen-btn-bar">
+      <div class="bmis-gen-wrapper">
+        <span class="bmis-gen-letter">G</span>
+        <span class="bmis-gen-letter">e</span>
+        <span class="bmis-gen-letter">n</span>
+        <span class="bmis-gen-letter">e</span>
+        <span class="bmis-gen-letter">r</span>
+        <span class="bmis-gen-letter">a</span>
+        <span class="bmis-gen-letter">t</span>
+        <span class="bmis-gen-letter">i</span>
+        <span class="bmis-gen-letter">n</span>
+        <span class="bmis-gen-letter">g</span>
+        <div class="bmis-gen-loader"></div>
+      </div>
+    </div>
+    """
+    st.markdown(" ".join(line.strip() for line in html.splitlines()), unsafe_allow_html=True)
 
 
 def render_drafter_critic_animation(
@@ -6,7 +158,7 @@ def render_drafter_critic_animation(
     final_status: str,
     live_stage: str | None = None,
 ) -> None:
-    """Animates during live execution and freezes cleanly on final PASS or FAIL."""
+    """Animates the 4-node Drafter-Critic flowchart during execution and freezes on PASS/FAIL."""
     total_attempts = len(audit_log)
     rejected_count = sum(1 for a in audit_log if a.get("status") == "FAIL")
     is_live = live_stage is not None

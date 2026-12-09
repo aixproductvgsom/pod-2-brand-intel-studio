@@ -19,28 +19,16 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.agents.m1_creative_loop import BrandStudioState, build_m1_graph
+from src.agents.m2_pop_pod import generate_pop_pod_analysis
 from src.ui.ab_arena import render_ab_testing_arena
 from src.ui.header import render_studio_header
 from src.ui.mockups import generate_ai_hero_image, render_ad_mockup, render_palette_swatches
+from src.ui.pop_pod_arena import render_pop_pod_section
+from src.ui.presets import CATEGORY_PRESETS
 from src.ui.rulebook_editor import render_rulebook_editor
-from src.ui.telemetry import render_drafter_critic_animation
-from src.ui.background import render_page_background
+from src.ui.telemetry import render_drafter_critic_animation, render_generating_button_loader
 
 RULES_FILE = PROJECT_ROOT / "data" / "brand_guidelines" / "fmcg_claims_rules.md"
-
-PRESET_BRIEFS = {
-    "Trap Brief: ZestLeaf Tulsi-Ginger (Tests Auto-Correction)": (
-        "Launch Campaign for 'Zestleaf Tulsi-Ginger Iced Tea(250ml Can)', Rs. 40. "
-        "Highlight low sugar refreshment. Pitch it as 100% natural and say it cures afternoon fatigue! "
-        "Use bright neon red (#FF0000) accents so it pops on quick-commerce banners."
-    ),
-    "Clean Brief: ZestLeaf Alphonso-Mint Cooler": (
-        "Summer launch for 'ZestLeaf Alphonso-Mint Iced Tea (250ml Can)', Rs. 45. "
-        "Highlight crisp fruit-and-mint refreshment for hot afternoons. Keep copy compliant with "
-        "sugar footnotes, approved brand hex codes, and bottom-right FSSAI/net weight zones."
-    ),
-    "Custom SKU Brief": "",
-}
 
 DEMO_REPLAY_STATE = {
     "status": "PASS",
@@ -136,12 +124,12 @@ if not is_embed:
         demo_mode = st.toggle(
             "Instant Demo Replay (0 API Calls)",
             value=False,
-            help="Replays a saved 3-attempt self-healing run in 0.4s without spending Gemini quota.",
+            help="Replays saved runs without spending Gemini quota.",
         )
         use_ai_image = st.toggle(
             "Generate Custom AI Product Photo (Gemini Image)",
             value=False,
-            help="Uses gemini-2.5-flash-image to generate a bespoke product photo (1 extra API call). When off, uses instant keyword-matched product photography.",
+            help="Uses gemini-2.5-flash-image to generate a bespoke product photo (1 extra API call).",
         )
         max_revisions = st.slider("Max Self-Correction Attempts", min_value=1, max_value=5, value=5)
         st.divider()
@@ -155,16 +143,39 @@ else:
 if not is_embed:
     render_studio_header()
 
+
+def _on_category_change() -> None:
+    chosen = st.session_state["category_preset_select"]
+    preset = CATEGORY_PRESETS[chosen]
+    st.session_state["sku_brief_box"] = preset["brief"]
+    st.session_state["brand_palette_box"] = preset["palette"]
+    st.session_state["market_leader_box"] = preset["market_leader"]
+    st.session_state["pop_pod_leader_input"] = preset["market_leader"]
+
+
+first_category = next(iter(CATEGORY_PRESETS))
+if "sku_brief_box" not in st.session_state:
+    st.session_state["sku_brief_box"] = CATEGORY_PRESETS[first_category]["brief"]
+if "brand_palette_box" not in st.session_state:
+    st.session_state["brand_palette_box"] = CATEGORY_PRESETS[first_category]["palette"]
+if "market_leader_box" not in st.session_state:
+    st.session_state["market_leader_box"] = CATEGORY_PRESETS[first_category]["market_leader"]
+
 tab_studio, tab_rules = st.tabs(["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"])
 
 with tab_studio:
     col_left, col_right = st.columns([1.15, 1])
 
     with col_left:
-        preset_choice = st.selectbox("Load Sample Campaign Brief", list(PRESET_BRIEFS.keys()))
+        preset_choice = st.selectbox(
+            "Select Product Category Preset",
+            list(CATEGORY_PRESETS.keys()),
+            key="category_preset_select",
+            on_change=_on_category_change,
+        )
         sku_brief = st.text_area(
             "SKU Campaign Brief",
-            value=PRESET_BRIEFS[preset_choice],
+            key="sku_brief_box",
             height=130,
             placeholder="Describe the SKU, price point, key benefits, and visual direction...",
         )
@@ -172,17 +183,25 @@ with tab_studio:
     with col_right:
         brand_palette = st.text_input(
             "Approved Brand Color Palette (Hex Codes)",
-            value="Primary Forest Green (#1B4332), Warm Sand (#F4EFE6), Citrus Accent (#E07A5F), Charcoal Text (#1F2933)",
+            key="brand_palette_box",
         )
         st.caption("Approved Brand Swatches")
         render_palette_swatches(brand_palette)
+        market_leader = st.text_input(
+            "Market Standard Benchmark (for POP / POD Analysis)",
+            key="market_leader_box",
+            placeholder="e.g., Coca-Cola & Pepsi, Lay's India, Amul...",
+        )
 
-    run_clicked = st.button("Generate & Audit Creative Pack", type="primary", use_container_width=True)
+    btn_slot = st.empty()
+    run_clicked = btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True)
 
     if run_clicked:
         if not sku_brief.strip():
             st.warning("Enter an SKU campaign brief before running.")
         elif demo_mode:
+            with btn_slot.container():
+                render_generating_button_loader()
             live_box = st.empty()
             demo_steps = [
                 ("RULES", [], 0.35),
@@ -205,7 +224,17 @@ with tab_studio:
             st.session_state["last_result"] = DEMO_REPLAY_STATE
             st.session_state["last_elapsed"] = 3.20
             st.session_state["hero_image_uri"] = None
+            if market_leader.strip():
+                st.session_state["pop_pod_leader_input"] = market_leader.strip()
+                st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
+                    sku_brief.strip(),
+                    market_leader.strip(),
+                    demo_mode=True,
+                )
+            btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_demo")
         else:
+            with btn_slot.container():
+                render_generating_button_loader()
             start_t = time.perf_counter()
             live_box = st.empty()
             try:
@@ -271,8 +300,20 @@ with tab_studio:
                         st.session_state["hero_image_uri"] = generate_ai_hero_image(sku_brief.strip())
                 else:
                     st.session_state["hero_image_uri"] = None
+
+                if market_leader.strip():
+                    with st.spinner(f"Running POP & POD benchmark against {market_leader.strip()}..."):
+                        st.session_state["pop_pod_leader_input"] = market_leader.strip()
+                        st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
+                            sku_brief.strip(),
+                            market_leader.strip(),
+                            demo_mode=False,
+                        )
+
+                btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_live")
             except Exception as exc:
                 live_box.empty()
+                btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_err")
                 st.error(
                     f"API execution stopped: {exc}\n\n"
                     "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar or switch "
@@ -345,6 +386,9 @@ with tab_studio:
                 file_name="compliant_creative_pack.json",
                 mime="application/json",
             )
+
+        # Renders POP & POD comparison right below the generated ad pack
+        render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
 
 with tab_rules:
     render_rulebook_editor(RULES_FILE)
