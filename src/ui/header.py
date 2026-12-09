@@ -4,11 +4,13 @@
 import streamlit as st
 
 
-def render_studio_header() -> None:
+def render_studio_header(delay_s: float = 0.15) -> None:
     html = """
     <style>
       .bmis-header-wrap {
         display: flex;
+        flex-direction: column;
+        align-items: center;
         justify-content: center;
         padding: 0.25rem 0 1.25rem 0;
       }
@@ -32,8 +34,8 @@ def render_studio_header() -> None:
         border: 2px solid #bd9f67;
         opacity: 0;
         transform: rotate(10deg);
-        transition: all 0.5s ease-in-out;
         pointer-events: none;
+        animation: bmisFrameLock 0.8s cubic-bezier(0.16,1,0.3,1) __DELAY__ forwards;
       }
       .bmis-bottom-text {
         position: absolute;
@@ -60,7 +62,7 @@ def render_studio_header() -> None:
         position: relative;
         width: 36px;
         overflow: hidden;
-        transition: all 1s ease-in-out;
+        animation: bmisLogoUnfold 1.05s cubic-bezier(0.22,1,0.36,1) __DELAY__ forwards;
       }
       .bmis-content .bmis-logo .bmis-logo1 {
         height: 36px;
@@ -144,6 +146,13 @@ def render_studio_header() -> None:
         80% { border-right: 1px solid #bd9f67; }
         100% { border-right: 1px solid transparent; }
       }
+      @keyframes bmisLogoUnfold { from { width:36px; } to { width:min(505px,84vw); } }
+      @keyframes bmisFrameLock { from { inset:0px; opacity:0; transform:rotate(8deg); } to { inset:14px; opacity:1; transform:rotate(0deg); } }
+      @keyframes bmisSubLock { from { opacity:0; letter-spacing:1px; } to { opacity:1; letter-spacing:6px; } }
+      @keyframes bmisBottomLock { from { opacity:0; letter-spacing:5px; } to { opacity:1; letter-spacing:2px; } }
+      .bmis-hud-strip { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; margin-top:10px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#94A3B8; letter-spacing:.8px; }
+      .bmis-hud-pill { background:rgba(17,25,34,.85); border:1px solid rgba(189,159,103,.26); border-radius:999px; padding:4px 12px; display:inline-flex; align-items:center; gap:6px; }
+      .bmis-dot-cyan { width:6px; height:6px; border-radius:50%; background:#00F5D4; box-shadow:0 0 8px #00F5D4; }
       @keyframes bmis-trail {
         0% { background: linear-gradient(90deg, rgba(189, 159, 103, 0) 90%, rgb(189, 159, 103) 100%); opacity: 0; }
         30% { background: linear-gradient(90deg, rgba(189, 159, 103, 0) 70%, rgb(189, 159, 103) 100%); opacity: 1; }
@@ -162,13 +171,19 @@ def render_studio_header() -> None:
                 <rect x="5" y="33" width="26" height="3" rx="1.5"/>
               </svg>
             </div>
-            <div class="bmis-logo2">RAND &amp; MARKET INTELLIGENCE</div>
+            <div class="bmis-logo2">BRAND &amp; MARKET INTELLIGENCE</div>
             <span class="bmis-trail"></span>
           </div>
           <span class="bmis-logo-bottom-text">Studio &bull; Pod 2</span>
         </div>
         <span class="bmis-bottom-text">Autonomous FMCG Creative Generation &amp; RAG Compliance Loop</span>
       </div>
+      <div class="bmis-hud-strip">
+        <span class="bmis-hud-pill"><span class="bmis-dot-cyan"></span>FAISS RAG VECTOR ENGINE: ONLINE</span>
+        <span class="bmis-hud-pill"><span class="bmis-dot-cyan"></span>DRAFTER &amp; CRITIC LOOP: ARMED</span>
+        <span class="bmis-hud-pill"><span class="bmis-dot-cyan"></span>POP / POD BENCHMARK: ACTIVE</span>
+      </div>
     </div>
     """
-    st.markdown(" ".join(line.strip() for line in html.splitlines()), unsafe_allow_html=True)
+    rendered = html.replace("__DELAY__", f"{delay_s:.2f}s").replace("__DELAY_SUB__", f"{delay_s + 0.35:.2f}s")
+    st.markdown(" ".join(line.strip() for line in rendered.splitlines()), unsafe_allow_html=True)

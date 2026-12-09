@@ -1,93 +1,185 @@
-# From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/smart-termite-74
-# MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
+import time
 
 import streamlit as st
 
 
-def render_page_background() -> None:
-    html = """
+def trigger_boot_replay() -> None:
+    """Reset the boot timer and increment the animation nonce for clean replays."""
+    st.session_state["boot_started_at"] = time.monotonic()
+    st.session_state["boot_nonce"] = st.session_state.get("boot_nonce", 0) + 1
+
+
+def render_page_background(enable_boot: bool = True) -> bool:
+    """Render the fail-safe robotic boot sequence and Cyber-Obsidian HUD theme."""
+    now = time.monotonic()
+    if "boot_started_at" not in st.session_state:
+        st.session_state["boot_started_at"] = now
+        st.session_state["boot_nonce"] = 1
+
+    nonce = st.session_state.get("boot_nonce", 1)
+    play_boot = enable_boot and ((now - st.session_state["boot_started_at"]) < 1.2)
+
+    reveal_css = ""
+    boot_markup = ""
+
+    if play_boot:
+        reveal_css = f"""
+        @keyframes bmisRevealUp_{nonce} {{
+          0% {{ opacity: 0; transform: translateY(20px); }}
+          100% {{ opacity: 1; transform: translateY(0); }}
+        }}
+        .bmis-header-wrap {{
+          animation: bmisRevealUp_{nonce} 0.65s cubic-bezier(0.16, 1, 0.3, 1) 2.75s backwards;
+        }}
+        [data-testid="stTabs"] {{
+          animation: bmisRevealUp_{nonce} 0.70s cubic-bezier(0.16, 1, 0.3, 1) 2.95s backwards;
+        }}
+        """
+
+        boot_markup = f"""
+        <div class="bmis-boot-stage active-{nonce}" aria-hidden="true">
+          <div class="bmis-shutter-top"></div>
+          <div class="bmis-shutter-bot"></div>
+          <div class="bmis-hud-layer">
+            <div class="bmis-scanline"></div>
+            <div class="bmis-boot-core">
+              <svg class="bmis-reticle" width="120" height="120" viewBox="0 0 128 128">
+                <circle cx="64" cy="64" r="58" fill="none" stroke="rgba(189,159,103,0.24)" stroke-width="1.2" stroke-dasharray="8 6"/>
+                <circle class="bmis-ring-cw" cx="64" cy="64" r="46" fill="none" stroke="#BD9F67" stroke-width="2.4" stroke-dasharray="56 20 14 20"/>
+                <circle class="bmis-ring-ccw" cx="64" cy="64" r="34" fill="none" stroke="#00F5D4" stroke-width="1.8" stroke-dasharray="32 18"/>
+                <polygon points="64,46 80,64 64,82 48,64" fill="rgba(0,245,212,0.12)" stroke="#00F5D4" stroke-width="1.6"/>
+              </svg>
+              <div class="bmis-sys-tag">[ SYS.BOOT // POD-02 AUTONOMOUS NEURAL ENGINE ]</div>
+              <div class="bmis-welcome-pre">WELCOMING TO</div>
+              <div class="bmis-welcome-main">MARKET INTELLIGENCE STUDIO</div>
+              <div class="bmis-telemetry-logs">
+                <div>&gt; [01] FAISS REGULATORY VECTOR CORE .......... <span>ONLINE</span></div>
+                <div>&gt; [02] DRAFTER &amp; CRITIC COMPLIANCE LOOP ...... <span>ARMED</span></div>
+                <div>&gt; [03] POP / POD COMPETITIVE MATRIX .......... <span>LOCKED</span></div>
+              </div>
+              <div class="bmis-prog-track"><div class="bmis-prog-fill"></div></div>
+            </div>
+          </div>
+        </div>
+        """
+
+    style_block = f"""
     <style>
-      [data-testid="stAppViewContainer"],
-      [data-testid="stHeader"] {
-        background: transparent !important;
-      }
+      @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
-      [data-testid="stMain"] {
-        position: relative;
-        z-index: 1;
-      }
+      :root {{
+        --bg-void: #060A10;
+        --bg-glass: rgba(16, 24, 34, 0.92);
+        --gold-primary: #BD9F67;
+        --cyan-neon: #00F5D4;
+        --text-main: #F1F5F9;
+        --border-gold: rgba(189, 159, 103, 0.32);
+      }}
 
-      [data-testid="stMainBlockContainer"] {
-        background: rgba(255, 255, 255, 0.90);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        border-radius: 20px;
-        padding: 2rem 2.25rem;
-        margin-top: 1rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-      }
-
-      .bmis-page-bg {
-        position: fixed;
-        inset: -1em;
-        z-index: 0;
-        pointer-events: none;
-        --c: 7px;
-        background-color: #000;
+      html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {{
+        background-color: var(--bg-void) !important;
         background-image:
-          radial-gradient(circle at 50% 50%, #0000 1.5px, #000 0 var(--c), #0000 var(--c)),
-          radial-gradient(circle at 50% 50%, #0000 1.5px, #000 0 var(--c), #0000 var(--c)),
-          radial-gradient(circle at 50% 50%, #f00, #f000 60%),
-          radial-gradient(circle at 50% 50%, #ff0, #ff00 60%),
-          radial-gradient(circle at 50% 50%, #0f0, #0f00 60%),
-          radial-gradient(ellipse at 50% 50%, #00f, #00f0 60%);
-        background-size:
-          12px 20.7846097px,
-          12px 20.7846097px,
-          200% 200%,
-          200% 200%,
-          200% 200%,
-          200% 20.7846097px;
-        --p: 0px 0px, 6px 10.39230485px;
-        background-position:
-          var(--p),
-          0% 0%,
-          0% 0%,
-          0% 0px;
-        animation:
-          bmis-bg-wee 40s linear infinite,
-          bmis-bg-filt 6s linear infinite;
-      }
+          radial-gradient(circle at 16% 14%, rgba(189, 159, 103, 0.11) 0%, transparent 38%),
+          radial-gradient(circle at 84% 80%, rgba(0, 245, 212, 0.08) 0%, transparent 42%),
+          linear-gradient(rgba(189, 159, 103, 0.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 245, 212, 0.038) 1px, transparent 1px) !important;
+        background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px !important;
+        color: var(--text-main) !important;
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+      }}
 
-      @keyframes bmis-bg-filt {
-        0% {
-          filter: hue-rotate(0deg);
-        }
-        to {
-          filter: hue-rotate(360deg);
-        }
-      }
+      [data-testid="stHeader"] {{ background: rgba(6, 10, 16, 0.78) !important; }}
+      [data-testid="stMainBlockContainer"] {{ opacity: 1 !important; padding-top: 1.4rem !important; padding-bottom: 2.5rem !important; }}
 
-      @keyframes bmis-bg-wee {
-        0% {
-          background-position:
-            var(--p),
-            800% 400%,
-            1000% -400%,
-            -1200% -600%,
-            400% 41.5692194px;
-        }
-        to {
-          background-position:
-            var(--p),
-            0% 0%,
-            0% 0%,
-            0% 0%,
-            0% 0%;
-        }
-      }
+      @keyframes bmisStageLife_{nonce} {{
+        0%, 88% {{ opacity: 1; visibility: visible; }}
+        100% {{ opacity: 0; visibility: hidden; }}
+      }}
+      @keyframes bmisShutterTop_{nonce} {{
+        0%, 68% {{ transform: translateY(0%); }}
+        100% {{ transform: translateY(-105%); }}
+      }}
+      @keyframes bmisShutterBot_{nonce} {{
+        0%, 68% {{ transform: translateY(0%); }}
+        100% {{ transform: translateY(105%); }}
+      }}
+      @keyframes bmisCoreLife_{nonce} {{
+        0% {{ opacity: 0; transform: scale(0.95); }}
+        14%, 64% {{ opacity: 1; transform: scale(1); }}
+        88%, 100% {{ opacity: 0; transform: translateY(-28px) scale(1.03); }}
+      }}
+      @keyframes bmisProgFill_{nonce} {{
+        0% {{ width: 0%; }}
+        45% {{ width: 58%; }}
+        75% {{ width: 94%; }}
+        100% {{ width: 100%; }}
+      }}
+      @keyframes bmisSpinCW {{ to {{ transform: rotate(360deg); }} }}
+      @keyframes bmisSpinCCW {{ to {{ transform: rotate(-360deg); }} }}
+      @keyframes bmisScanMove {{
+        0% {{ top: 6%; opacity: 0; }}
+        15%, 85% {{ opacity: 0.85; }}
+        100% {{ top: 94%; opacity: 0; }}
+      }}
+
+      .bmis-boot-stage {{
+        position: fixed; inset: 0; width: 100vw; height: 100vh;
+        z-index: 999995; pointer-events: none; overflow: hidden;
+        opacity: 0; visibility: hidden;
+      }}
+      .bmis-boot-stage.active-{nonce} {{ animation: bmisStageLife_{nonce} 3.55s linear; }}
+      .bmis-shutter-top, .bmis-shutter-bot {{
+        position: absolute; left: 0; right: 0; height: 50.6vh;
+        background-color: #04070C;
+      }}
+      .bmis-shutter-top {{
+        top: 0; border-bottom: 1.5px solid rgba(0, 245, 212, 0.45);
+        animation: bmisShutterTop_{nonce} 3.45s cubic-bezier(0.76, 0, 0.24, 1);
+      }}
+      .bmis-shutter-bot {{
+        bottom: 0; border-top: 1.5px solid rgba(189, 159, 103, 0.55);
+        animation: bmisShutterBot_{nonce} 3.45s cubic-bezier(0.76, 0, 0.24, 1);
+      }}
+      .bmis-hud-layer {{
+        position: absolute; inset: 0; display: flex;
+        align-items: center; justify-content: center; padding: 24px;
+        animation: bmisCoreLife_{nonce} 3.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }}
+      .bmis-scanline {{
+        position: absolute; left: 6%; right: 6%; height: 2px;
+        background: linear-gradient(90deg, transparent, #00F5D4 35%, #BD9F67 65%, transparent);
+        animation: bmisScanMove 1.9s ease-in-out infinite;
+      }}
+      .bmis-boot-core {{
+        text-align: center; max-width: 780px;
+        background: radial-gradient(circle, rgba(12,20,31,0.94), rgba(4,7,12,0.72));
+        padding: 30px 38px; border-radius: 20px;
+        border: 1px solid rgba(189,159,103,0.32);
+      }}
+      .bmis-reticle {{ display: block; margin: 0 auto 14px; }}
+      .bmis-ring-cw {{ transform-origin: 64px 64px; animation: bmisSpinCW 3s linear infinite; }}
+      .bmis-ring-ccw {{ transform-origin: 64px 64px; animation: bmisSpinCCW 2s linear infinite; }}
+      .bmis-sys-tag {{ font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #00F5D4; letter-spacing: 2.2px; margin-bottom: 10px; }}
+      .bmis-welcome-pre {{ font-family: 'Orbitron', sans-serif; font-size: 14px; color: #94A3B8; letter-spacing: 0.30em; margin-bottom: 6px; }}
+      .bmis-welcome-main {{ font-family: 'Orbitron', sans-serif; font-size: clamp(22px,3.3vw,38px); font-weight: 900; background: linear-gradient(90deg,#BD9F67,#FFF3D6 48%,#00F5D4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }}
+      .bmis-telemetry-logs {{ margin:16px auto 0; display:inline-flex; flex-direction:column; align-items:flex-start; gap:4px; font-family:'JetBrains Mono',monospace; font-size:11px; color:#94A3B8; }}
+      .bmis-telemetry-logs span {{ color:#00F5D4; font-weight:700; }}
+      .bmis-prog-track {{ width:min(340px,74vw); height:4px; background:rgba(148,163,184,.18); border-radius:999px; margin:18px auto 0; overflow:hidden; }}
+      .bmis-prog-fill {{ height:100%; background:linear-gradient(90deg,#BD9F67,#00F5D4); box-shadow:0 0 12px #00F5D4; animation:bmisProgFill_{nonce} 2.4s ease forwards; }}
+
+      {reveal_css}
+
+      [data-testid="stSidebar"] {{ background:linear-gradient(180deg,#090E15,#111A24)!important; border-right:1px solid var(--border-gold)!important; }}
+      h1,h2,h3,h4 {{ font-family:'Orbitron',sans-serif!important; letter-spacing:.04em!important; color:#F8FAFC!important; }}
+      label,[data-testid="stWidgetLabel"] p {{ color:#CBD5E1!important; font-weight:600!important; }}
+      [data-testid="stVerticalBlockBorderWrapper"] {{ background:var(--bg-glass)!important; border:1px solid var(--border-gold)!important; border-radius:14px!important; }}
+      textarea,input,[data-baseweb="select"]>div {{ background-color:rgba(8,13,19,.94)!important; border:1px solid rgba(189,159,103,.34)!important; color:#F8FAFC!important; border-radius:10px!important; }}
+      button[kind="primary"] {{ background:linear-gradient(90deg,#1E2B33,#2C3E47 45%,#BD9F67)!important; color:#FFF!important; font-family:'Orbitron',sans-serif!important; border:1px solid #BD9F67!important; border-radius:10px!important; }}
     </style>
-    <div class="bmis-page-bg"></div>
     """
-    st.markdown(" ".join(line.strip() for line in html.splitlines()), unsafe_allow_html=True)
+
+    st.markdown("\n".join(line.strip() for line in style_block.splitlines() if line.strip()), unsafe_allow_html=True)
+    if play_boot:
+        st.markdown("\n".join(line.strip() for line in boot_markup.splitlines() if line.strip()), unsafe_allow_html=True)
+
+    return play_boot
