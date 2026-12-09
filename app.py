@@ -1,3 +1,4 @@
+import html as html_lib
 import json
 import os
 import sys
@@ -20,15 +21,30 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.agents.m1_creative_loop import BrandStudioState, build_m1_graph
 from src.agents.m2_pop_pod import generate_pop_pod_analysis
+from src.ui.background import render_page_background, trigger_boot_replay
 from src.ui.ab_arena import render_ab_testing_arena
 from src.ui.header import render_studio_header
-from src.ui.mockups import generate_ai_hero_image, render_ad_mockup, render_palette_swatches
+import src.ui.mockups as mockups_ui
+from src.ui.mockups import render_ad_mockup, render_palette_swatches
 from src.ui.pop_pod_arena import render_pop_pod_section
 from src.ui.presets import CATEGORY_PRESETS
 from src.ui.rulebook_editor import render_rulebook_editor
 from src.ui.telemetry import render_drafter_critic_animation, render_generating_button_loader
 
 RULES_FILE = PROJECT_ROOT / "data" / "brand_guidelines" / "fmcg_claims_rules.md"
+
+
+def _shoot_hero_visuals(brief_text: str, palette_text: str, custom_dir: str = "", multi_angle: bool = False):
+    if hasattr(mockups_ui, "generate_ai_hero_suite"):
+        return mockups_ui.generate_ai_hero_suite(
+            brief_text,
+            palette_text,
+            custom_direction=custom_dir,
+            multi_angle=multi_angle,
+        )
+    uri = mockups_ui.generate_ai_hero_image(brief_text)
+    return {"1:1": uri, "9:16": uri, "16:9": uri} if uri else None
+
 
 DEMO_REPLAY_STATE = {
     "status": "PASS",
@@ -128,20 +144,32 @@ if not is_embed:
         )
         use_ai_image = st.toggle(
             "Generate Custom AI Product Photo (Gemini Image)",
+            value=True,
+            help="Generates bespoke studio product photos matched to your exact SKU and hex palette.",
+        )
+        multi_angle_ai = st.toggle(
+            "Multi-Angle AI Shoot (Separate 1:1, 9:16 & 16:9 Photos)",
             value=False,
-            help="Uses gemini-2.5-flash-image to generate a bespoke product photo (1 extra API call).",
+            help="Generates 3 distinct camera angles (uses 3 image calls instead of 1).",
         )
         max_revisions = st.slider("Max Self-Correction Attempts", min_value=1, max_value=5, value=5)
+        st.divider()
+        if st.button("Replay Robotic Intro", use_container_width=True):
+            trigger_boot_replay()
+            st.rerun()
         st.divider()
         st.caption("AIxProduct @ VGSoM | Pod 2")
         st.caption("Engine: LangGraph + FAISS + Gemini")
 else:
     demo_mode = False
-    use_ai_image = False
+    use_ai_image = True
+    multi_angle_ai = False
     max_revisions = 5
 
+just_booted = render_page_background(enable_boot=not is_embed)
+
 if not is_embed:
-    render_studio_header()
+    render_studio_header(delay_s=3.45 if just_booted else 0.10)
 
 
 def _on_category_change() -> None:
@@ -164,34 +192,36 @@ if "market_leader_box" not in st.session_state:
 tab_studio, tab_rules = st.tabs(["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"])
 
 with tab_studio:
-    col_left, col_right = st.columns([1.15, 1])
+    with st.container(border=True):
+        col_left, col_right = st.columns([1.15, 1], gap="large")
 
-    with col_left:
-        preset_choice = st.selectbox(
-            "Select Product Category Preset",
-            list(CATEGORY_PRESETS.keys()),
-            key="category_preset_select",
-            on_change=_on_category_change,
-        )
-        sku_brief = st.text_area(
-            "SKU Campaign Brief",
-            key="sku_brief_box",
-            height=130,
-            placeholder="Describe the SKU, price point, key benefits, and visual direction...",
-        )
+        with col_left:
+            preset_choice = st.selectbox(
+                "Select Product Category Preset",
+                list(CATEGORY_PRESETS.keys()),
+                key="category_preset_select",
+                on_change=_on_category_change,
+            )
+            sku_brief = st.text_area(
+                "SKU Campaign Brief",
+                key="sku_brief_box",
+                height=135,
+                placeholder="Describe the SKU, price point, key benefits, and visual direction...",
+            )
 
-    with col_right:
-        brand_palette = st.text_input(
-            "Approved Brand Color Palette (Hex Codes)",
-            key="brand_palette_box",
-        )
-        st.caption("Approved Brand Swatches")
-        render_palette_swatches(brand_palette)
-        market_leader = st.text_input(
-            "Market Standard Benchmark (for POP / POD Analysis)",
-            key="market_leader_box",
-            placeholder="e.g., Coca-Cola & Pepsi, Lay's India, Amul...",
-        )
+        with col_right:
+            brand_palette = st.text_input(
+                "Approved Brand Color Palette (Hex Codes)",
+                key="brand_palette_box",
+            )
+            st.caption("Approved Brand Swatches")
+            render_palette_swatches(brand_palette)
+            st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+            market_leader = st.text_input(
+                "Market Standard Benchmark (for POP / POD Analysis)",
+                key="market_leader_box",
+                placeholder="e.g., Coca-Cola & Pepsi, Lay's India, Amul...",
+            )
 
     btn_slot = st.empty()
     run_clicked = btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True)
@@ -296,8 +326,12 @@ with tab_studio:
                 st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
 
                 if use_ai_image:
-                    with st.spinner("Generating custom AI product photography..."):
-                        st.session_state["hero_image_uri"] = generate_ai_hero_image(sku_brief.strip())
+                    with st.spinner("Shooting custom AI product photography for your SKU..."):
+                        st.session_state["hero_image_uri"] = _shoot_hero_visuals(
+                            sku_brief.strip(),
+                            brand_palette.strip(),
+                            multi_angle=multi_angle_ai,
+                        )
                 else:
                     st.session_state["hero_image_uri"] = None
 
@@ -326,8 +360,8 @@ with tab_studio:
         st.divider()
 
         m1, m2, m3 = st.columns(3)
-        m1.metric("Final Compliance Status", res["status"])
-        m2.metric("Self-Correction Loops", f"{res['revision_count']} attempt(s)")
+        m1.metric("Final Compliance Status", str(res.get("status", "PENDING")))
+        m2.metric("Self-Correction Loops", f"{res.get('revision_count', 0)} attempt(s)")
         m3.metric("Total Latency", f"{elapsed}s")
 
         st.subheader("Self-Auditing Trail (Animated Drafter ↔ Critic Loop)")
@@ -347,10 +381,53 @@ with tab_studio:
             st.subheader("A/B Variant Testing Studio")
             promoted_hook = render_ab_testing_arena(draft, brand_palette, sku_brief)
 
-            st.markdown("**Primary Ad Copy & Mandatory Footnotes**")
-            st.write(draft["promo_copy"])
+            safe_copy = html_lib.escape(draft["promo_copy"])
+            st.markdown(
+                f"<div style='background:rgba(18,26,36,0.92);border:1px solid rgba(189,159,103,0.32);"
+                f"border-left:4px solid #BD9F67;border-radius:12px;padding:16px 20px;margin:14px 0 22px 0;'>"
+                f"<div style='font-family:\"Orbitron\",sans-serif;font-size:11.5px;font-weight:700;"
+                f"color:#BD9F67;letter-spacing:1px;margin-bottom:6px;'>PRIMARY AD COPY &amp; MANDATORY FOOTNOTES</div>"
+                f"<div style='color:#F1F5F9;font-size:14px;line-height:1.6;'>{safe_copy}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
 
             st.markdown("**Campaign Creative Suite (Brand-Locked Preview)**")
+
+            with st.expander("Customize Product Photography (AI Art Direction or Upload Pack Photo)", expanded=False):
+                vc1, vc2 = st.columns([2.2, 1])
+                with vc1:
+                    custom_art_dir = st.text_input(
+                        "Custom Studio Art Direction",
+                        placeholder="e.g., Matte terracotta pouch surrounded by popped makhana, red chillies, moody rim light",
+                        key="custom_photo_prompt",
+                    )
+                with vc2:
+                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                    if st.button("Re-Shoot AI Photo", use_container_width=True):
+                        with st.spinner("Rendering bespoke AI product photography..."):
+                            suites = _shoot_hero_visuals(
+                                sku_brief.strip(),
+                                brand_palette.strip(),
+                                custom_dir=custom_art_dir,
+                                multi_angle=multi_angle_ai,
+                            )
+                            if suites:
+                                st.session_state["hero_image_uri"] = suites
+                            else:
+                                st.warning("Gemini Image endpoint unavailable on current key/quota; showing SKU-matched preset angles.")
+
+                uploaded_pack = st.file_uploader(
+                    "Or upload your own SKU product photo (PNG / JPG)",
+                    type=["png", "jpg", "jpeg", "webp"],
+                    key="custom_pack_upload",
+                )
+                if uploaded_pack is not None:
+                    import base64 as _b64
+                    b64_str = _b64.b64encode(uploaded_pack.getvalue()).decode("utf-8")
+                    data_uri = f"data:{uploaded_pack.type};base64,{b64_str}"
+                    st.session_state["hero_image_uri"] = {"1:1": data_uri, "9:16": data_uri, "16:9": data_uri}
+
             specs_by_ratio = {s["aspect_ratio"]: dict(s) for s in draft["format_specs"]}
             if promoted_hook:
                 for ratio_key in specs_by_ratio:

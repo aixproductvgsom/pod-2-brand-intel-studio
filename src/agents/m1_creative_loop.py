@@ -1,5 +1,3 @@
-import os
-import random
 import time
 from pathlib import Path
 from typing import List, Literal, Optional, TypedDict
@@ -7,10 +5,11 @@ from typing import List, Literal, Optional, TypedDict
 from dotenv import load_dotenv
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
-from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
-from langchain_core.runnables import RunnableLambda
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
+
+from src.utils.llm_router import get_api_keys, invoke_structured_llm
 
 load_dotenv(override=True) # Loads GOOGLE_API_KEY from your .env file
 #==========================================================
@@ -53,135 +52,55 @@ class BrandStudioState(TypedDict):
 # BLOCK 3: COMPLIANCE RULEBOOK INDEXER (FAISS Vector Store)
 #====================================================
 
-def load_compliance_retriever(rules_path: str = "data/brand_guidelines/fmcg_claims_rules.md"):
-    text = Path(rules_path).read_text(encoding="utf-8")
+_FAISS_CACHE: dict[str, tuple[int, object, list[str]]] = {}
+
+
+def _read_rule_chunks(rules_path: str = "data/brand_guidelines/fmcg_claims_rules.md") -> tuple[Path, int, list[str]]:
+    path = Path(rules_path).resolve()
+    text = path.read_text(encoding="utf-8")
     chunks = [line.strip() for line in text.splitlines() if line.strip().startswith("- **RULE-")]
     if not chunks:
-        raise ValueError(f"No rules found in {rules_path}. Make sure it has '- ** RULE-01...' lines saved.")
-    docs = [Document(page_content=chunk, metadata={"source": rules_path}) for chunk in chunks]
+        raise ValueError(f"No rules found in {rules_path}. Ensure lines start with '- **RULE-01...'.")
+    return path, path.stat().st_mtime_ns, chunks
 
-    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
-    vectorstore = FAISS.from_documents(docs, embeddings)
-    return vectorstore.as_retriever(search_kwargs={"k": 5})
+
+def retrieve_compliance_rules_text(query: str, rules_path: str = "data/brand_guidelines/fmcg_claims_rules.md") -> str:
+    """Reuse cached FAISS index and fall back to all rule text if embeddings are busy."""
+    path, mtime_ns, chunks = _read_rule_chunks(rules_path)
+    cache_key = str(path)
+
+    try:
+        cached = _FAISS_CACHE.get(cache_key)
+        if cached and cached[0] == mtime_ns:
+            retriever = cached[1]
+        else:
+            keys = get_api_keys()
+            api_key = keys[0] if keys else None
+            docs = [Document(page_content=chunk, metadata={"source": rules_path}) for chunk in chunks]
+            embeddings = GoogleGenerativeAIEmbeddings(
+                model="models/gemini-embedding-001",
+                google_api_key=api_key,
+            )
+            vectorstore = FAISS.from_documents(docs, embeddings)
+            retriever = vectorstore.as_retriever(search_kwargs={"k": min(8, len(chunks))})
+            _FAISS_CACHE[cache_key] = (mtime_ns, retriever, chunks)
+
+        matched_docs = retriever.invoke(query)
+        return "\n".join(doc.page_content for doc in matched_docs)
+    except Exception as exc:
+        print(f"[FAISS Fallback] Embedding API busy ({exc}); loading all {len(chunks)} rules directly.", flush=True)
+        return "\n".join(chunks)
 
 #======================================================
 # BLOCK 4: THE THREE WORKER NODES
 #======================================================
 
-FALLBACK_DEFAULT_POOL = [
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
-]
-
-SKIP_KEYWORDS = (
-    "embedding",
-    "imagen",
-    "veo",
-    "tts",
-    "image",
-    "aqa",
-    "robotics",
-    "computer-use",
-    "deep-research",
-)
-
-
-def _model_priority(model_name: str) -> tuple[int, str]:
-    """Ranks fast, non-thinking Hydrogen/Neon/Flash pools first for structured loops."""
-    low = model_name.lower()
-    is_thinking = "thinking" in low
-    if "hydrogen" in low and not is_thinking:
-        return (0, low)
-    if "neon" in low and not is_thinking:
-        return (1, low)
-    if "flash-lite" in low:
-        return (2, low)
-    if "flash" in low and not is_thinking:
-        return (3, low)
-    if "hydrogen" in low or "neon" in low:
-        return (4, low)
-    return (5, low)
-
-
-def _get_live_model_candidates() -> list[str]:
-    """Discovers every generative Gemini model active on the current API key."""
-    api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        return FALLBACK_DEFAULT_POOL
-    try:
-        from google import genai
-
-        client = genai.Client(api_key=api_key)
-        discovered = []
-        for m in client.models.list():
-            name = (getattr(m, "name", "") or "").replace("models/", "")
-            if not name.startswith("gemini-"):
-                continue
-            if any(skip in name.lower() for skip in SKIP_KEYWORDS):
-                continue
-            actions = getattr(m, "supported_actions", None) or []
-            if actions and "generateContent" not in actions:
-                continue
-            discovered.append(name)
-
-        ordered = sorted(set(discovered), key=_model_priority)
-        if ordered:
-            print(f"[LLM Router] Active models on key: {ordered}")
-            return ordered
-        return FALLBACK_DEFAULT_POOL
-    except Exception:
-        return FALLBACK_DEFAULT_POOL
-
-
-ACTIVE_MODELS = _get_live_model_candidates()
-
-
-def _build_structured_chain(schema):
-    """Rotates across all active models (Hydrogen, Neon, Flash) with jittered backoff."""
-    chains = {
-        model_name: ChatGoogleGenerativeAI(
-            model=model_name,
-            timeout=50,
-            max_retries=0,
-        ).with_structured_output(schema)
-        for model_name in ACTIVE_MODELS
-    }
-
-    def _invoke_with_resilience(prompt_input, config=None):
-        last_err = None
-        max_rounds = 5
-        for round_idx in range(max_rounds):
-            for model_name, chain in chains.items():
-                try:
-                    return chain.invoke(prompt_input, config=config)
-                except Exception as exc:
-                    last_err = exc
-                    err_str = str(exc).upper()
-                    if any(auth in err_str for auth in ("401", "403", "API_KEY_INVALID", "PERMISSION_DENIED")):
-                        raise
-                    print(f"[LLM Router] {model_name} unavailable -> switching to next model...")
-                    time.sleep(0.35 + random.uniform(0.1, 0.35))
-
-            if round_idx < max_rounds - 1:
-                cooldown = (1.6 * (round_idx + 1)) + random.uniform(0.2, 0.7)
-                print(f"[LLM Router] Waiting {cooldown:.1f}s before retry round {round_idx + 2}...")
-                time.sleep(cooldown)
-
-        raise last_err
-
-    return RunnableLambda(_invoke_with_resilience)
-
-
-drafter_llm = _build_structured_chain(CreativePack)
-critic_llm = _build_structured_chain(CriticVerdict)
 
 def retrieve_rules_node(state: BrandStudioState) -> dict:
     """Worker 1: Pull the matching compliance rules onto the clipboard."""
-    print("[1/3] Loading FAISS compliance rules...", flush=True)
-    retriever = load_compliance_retriever()
-    docs = retriever.invoke(f"{state['sku_brief']} {state['brand_palette']}")
-    rules_text = "\n".join(d.page_content for d in docs)
-    return {"retrieved_rules": rules_text, "audit_log":[], "revision_count": 0}
+    print("[1/3] Loading compliance rules...", flush=True)
+    rules_text = retrieve_compliance_rules_text(f"{state['sku_brief']} {state['brand_palette']}")
+    return {"retrieved_rules": rules_text, "audit_log": [], "revision_count": 0}
 
 def drafter_node(state: BrandStudioState) -> dict:
     """Worker 2 (The Writer): Drafts on Attempt 1, then patches compliance fixes on retries."""
@@ -214,7 +133,7 @@ def drafter_node(state: BrandStudioState) -> dict:
         )
     
     t0 = time.perf_counter()
-    draft: CreativePack = drafter_llm.invoke(prompt)
+    draft: CreativePack = invoke_structured_llm(CreativePack, prompt)
     print(f"     -> Draft #{attempt} ready in {time.perf_counter() - t0:.1f}s.", flush=True)
     return {"current_draft": draft.model_dump(), "revision_count": attempt}
 
@@ -223,14 +142,17 @@ def critic_node(state: BrandStudioState) -> dict:
     print(f"[3/3] Critic auditing Attempt #{state['revision_count']}...", flush=True)
     prompt = (
         f"You are a strict FMCG Brand & Regulatory Compliance Auditor.\n"
-        f"Check the Creative Pack below against EVERY rule and the Approved Palette.\n"
-        f"If even ONE hex code, medical claim, superlative, or missing footnote breaks a rule, return FAIL.\n\n"
+        f"Check the Creative Pack below against EVERY rule in the COMPLIANCE RULESET and the APPROVED BRAND PALETTE.\n"
+        f"NOTE ON COLORS (RULE-04): The APPROVED BRAND PALETTE below is the single source of truth for allowed hex codes. "
+        f"Ignore any conflicting example hex codes inside the ruleset text, and fail RULE-04 ONLY if the draft uses a hex code outside APPROVED BRAND PALETTE.\n"
+        f"NOTE ON FOOTNOTES (RULE-03): Accept minor spelling variations ('occurring' vs 'occuring') as compliant.\n"
+        f"If any unauthorized hex code, medical claim, superlative, missing footnote, or missing bottom-right FSSAI/net-weight zone remains, return FAIL.\n\n"
         f"COMPLIANCE RULESET:\n{state['retrieved_rules']}\n\n"
-        f"APPROVED BRAND PALETTE:\n{state['brand_palette']}\n\n"
+        f"APPROVED BRAND PALETTE (SINGLE SOURCE OF TRUTH FOR HEX CODES):\n{state['brand_palette']}\n\n"
         f"CREATIVE PACK TO AUDIT (Attempt #{state['revision_count']}):\n{state['current_draft']}"
     )
     t0 = time.perf_counter()
-    verdict: CriticVerdict = critic_llm.invoke(prompt)
+    verdict: CriticVerdict = invoke_structured_llm(CriticVerdict, prompt)
     print(f"          -> Critic Verdict: {verdict.status} in {time.perf_counter() - t0:.1f}s.", flush=True)
     updated_log = list(state["audit_log"])
     updated_log.append({
@@ -245,7 +167,7 @@ def critic_node(state: BrandStudioState) -> dict:
 #BLOCK 5: WIRING THE LOOP (LangGraph Edges)
 #===========================================================
 
-def should_loop_back(state: BrandStudioState) -> Literal["drafter", END]:
+def should_loop_back(state: BrandStudioState) -> str:
     if state["status"] == "PASS":
         return END
     if state["revision_count"] >= state["max_revisions"]:
