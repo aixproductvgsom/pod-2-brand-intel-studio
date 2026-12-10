@@ -8,6 +8,17 @@ from pathlib import Path
 import streamlit as st
 
 try:
+    from src.agents.m0_market_intel import (
+        format_brief_with_intel,
+        render_market_intel_card,
+        run_market_intel,
+    )
+except Exception:
+    format_brief_with_intel = lambda brief, _intel=None: brief  # noqa: E731
+    render_market_intel_card = lambda _intel=None: None  # noqa: E731
+    run_market_intel = lambda *args, **kwargs: None  # noqa: E731
+
+try:
     for key_name in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
         if key_name in st.secrets and not os.getenv(key_name):
             os.environ[key_name] = st.secrets[key_name]
@@ -229,6 +240,11 @@ else:
                 key="category_preset_select",
                 on_change=_on_category_change,
             )
+            target_city = st.selectbox(
+                "Target Launch City (Live Shelf & Demand Intel)",
+                ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Chennai"],
+                key="target_city_select",
+            )
             sku_brief = st.text_area(
                 "SKU Campaign Brief",
                 key="sku_brief_box",
@@ -266,6 +282,22 @@ else:
             st.session_state.pop("last_result", None)
             st.session_state.pop("pop_pod_result", None)
             st.session_state.pop("sfa_plan_result", None)
+            st.session_state.pop("last_market_intel", None)
+
+            enriched_brief = sku_brief.strip()
+            try:
+                intel_data = run_market_intel(
+                    category=preset_choice,
+                    sku_brief=sku_brief.strip(),
+                    market_leader=market_leader.strip(),
+                    city=target_city,
+                    demo_mode=demo_mode,
+                )
+                st.session_state["last_market_intel"] = intel_data
+                enriched_brief = format_brief_with_intel(sku_brief.strip(), intel_data)
+            except Exception as intel_exc:
+                st.session_state["last_market_intel"] = None
+                st.caption(f"Live market intel skipped ({intel_exc}); continuing with standard brief.")
 
             if demo_mode:
                 with loader_slot.container():
@@ -295,7 +327,7 @@ else:
                 if market_leader.strip():
                     st.session_state["pop_pod_leader_input"] = market_leader.strip()
                     st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                        sku_brief.strip(),
+                        enriched_brief,
                         market_leader.strip(),
                         demo_mode=True,
                     )
@@ -306,7 +338,7 @@ else:
                 try:
                     graph = build_m1_graph()
                     initial_state: BrandStudioState = {
-                        "sku_brief": sku_brief.strip(),
+                        "sku_brief": enriched_brief,
                         "brand_palette": brand_palette.strip(),
                         "retrieved_rules": "",
                         "current_draft": None,
@@ -365,7 +397,7 @@ else:
                     if use_ai_image:
                         with st.spinner("Shooting custom AI product photography for your SKU..."):
                             st.session_state["hero_image_uri"] = _shoot_hero_visuals(
-                                sku_brief.strip(),
+                                enriched_brief,
                                 brand_palette.strip(),
                                 multi_angle=multi_angle_ai,
                             )
@@ -376,7 +408,7 @@ else:
                         with st.spinner(f"Running POP & POD benchmark against {market_leader.strip()}..."):
                             st.session_state["pop_pod_leader_input"] = market_leader.strip()
                             st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                                sku_brief.strip(),
+                                enriched_brief,
                                 market_leader.strip(),
                                 demo_mode=False,
                             )
@@ -392,6 +424,11 @@ else:
         res = st.session_state["last_result"]
         elapsed = st.session_state.get("last_elapsed", 0)
         st.divider()
+
+        try:
+            render_market_intel_card(st.session_state.get("last_market_intel"))
+        except Exception:
+            pass
 
         m1, m2, m3 = st.columns(3)
         m1.metric("Final Compliance Status", str(res.get("status", "PENDING")))
@@ -441,7 +478,7 @@ else:
                     if st.button("Re-Shoot AI Photo", use_container_width=True):
                         with st.spinner("Rendering bespoke AI product photography..."):
                             suites = _shoot_hero_visuals(
-                                sku_brief.strip(),
+                                enriched_brief if "enriched_brief" in locals() else sku_brief.strip(),
                                 brand_palette.strip(),
                                 custom_dir=custom_art_dir,
                                 multi_angle=multi_angle_ai,
@@ -507,4 +544,3 @@ else:
             draft=locals().get("draft"),
             demo_mode=demo_mode,
         )
-
