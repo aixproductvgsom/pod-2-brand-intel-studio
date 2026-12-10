@@ -27,6 +27,8 @@ from src.ui.header import render_studio_header
 import src.ui.mockups as mockups_ui
 from src.ui.mockups import render_ad_mockup, render_palette_swatches
 from src.ui.pop_pod_arena import render_pop_pod_section
+from src.ui.powerbi_brief_panel import render_powerbi_brief_builder
+from src.ui.sfa_arena import render_sfa_and_learning_section
 from src.ui.presets import CATEGORY_PRESETS
 from src.ui.rulebook_editor import render_rulebook_editor
 from src.ui.telemetry import render_drafter_critic_animation, render_generating_button_loader
@@ -189,9 +191,34 @@ if "brand_palette_box" not in st.session_state:
 if "market_leader_box" not in st.session_state:
     st.session_state["market_leader_box"] = CATEGORY_PRESETS[first_category]["market_leader"]
 
-tab_studio, tab_rules = st.tabs(["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"])
+NAV_OPTIONS = ["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"]
+if hasattr(st, "segmented_control"):
+    active_view = st.segmented_control(
+        "Studio Workspace",
+        NAV_OPTIONS,
+        default=NAV_OPTIONS[0],
+        label_visibility="collapsed",
+        key="studio_nav_view",
+    ) or NAV_OPTIONS[0]
+else:
+    active_view = st.radio(
+        "Studio Workspace",
+        NAV_OPTIONS,
+        horizontal=True,
+        label_visibility="collapsed",
+        key="studio_nav_view",
+    )
 
-with tab_studio:
+st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+
+if active_view == "Rulebook Sandbox (Assessor)":
+    render_rulebook_editor(RULES_FILE)
+else:
+    render_powerbi_brief_builder(
+        st.session_state.get("category_preset_select", first_category),
+        demo_mode=demo_mode,
+    )
+
     with st.container(border=True):
         col_left, col_right = st.columns([1.15, 1], gap="large")
 
@@ -223,136 +250,143 @@ with tab_studio:
                 placeholder="e.g., Coca-Cola & Pepsi, Lay's India, Amul...",
             )
 
-    btn_slot = st.empty()
-    run_clicked = btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True)
+    run_clicked = st.button(
+        "Generate & Audit Creative Pack",
+        type="primary",
+        use_container_width=True,
+        key="btn_main_generate",
+    )
+    loader_slot = st.empty()
+    live_box = st.empty()
 
     if run_clicked:
         if not sku_brief.strip():
             st.warning("Enter an SKU campaign brief before running.")
-        elif demo_mode:
-            with btn_slot.container():
-                render_generating_button_loader()
-            live_box = st.empty()
-            demo_steps = [
-                ("RULES", [], 0.35),
-                ("DRAFTER", [], 0.40),
-                ("CRITIC", [], 0.40),
-                ("FEEDBACK_YELLOW", [DEMO_REPLAY_STATE["audit_log"][0]], 0.55),
-                ("DRAFTER_REVISE", [DEMO_REPLAY_STATE["audit_log"][0]], 0.60),
-                ("CRITIC_REAUDIT", DEMO_REPLAY_STATE["audit_log"][:2], 0.50),
-                ("PASS", DEMO_REPLAY_STATE["audit_log"], 0.40),
-            ]
-            for stg, partial_log, wait_s in demo_steps:
-                with live_box.container():
-                    render_drafter_critic_animation(
-                        partial_log,
-                        "PASS" if stg == "PASS" else "PENDING",
-                        live_stage=stg,
-                    )
-                time.sleep(wait_s)
-            live_box.empty()
-            st.session_state["last_result"] = DEMO_REPLAY_STATE
-            st.session_state["last_elapsed"] = 3.20
-            st.session_state["hero_image_uri"] = None
-            if market_leader.strip():
-                st.session_state["pop_pod_leader_input"] = market_leader.strip()
-                st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                    sku_brief.strip(),
-                    market_leader.strip(),
-                    demo_mode=True,
-                )
-            btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_demo")
         else:
-            with btn_slot.container():
-                render_generating_button_loader()
-            start_t = time.perf_counter()
-            live_box = st.empty()
-            try:
-                graph = build_m1_graph()
-                initial_state: BrandStudioState = {
-                    "sku_brief": sku_brief.strip(),
-                    "brand_palette": brand_palette.strip(),
-                    "retrieved_rules": "",
-                    "current_draft": None,
-                    "audit_log": [],
-                    "revision_count": 0,
-                    "max_revisions": max_revisions,
-                    "status": "PENDING",
-                }
-                result = initial_state
-                prev_log_len = 0
-                prev_rev_count = 0
+            st.session_state.pop("last_result", None)
+            st.session_state.pop("pop_pod_result", None)
+            st.session_state.pop("sfa_plan_result", None)
 
-                for state_snap in graph.stream(initial_state, stream_mode="values"):
-                    result = state_snap
-                    logs = state_snap.get("audit_log", [])
-                    rev_count = state_snap.get("revision_count", 0)
-                    status_now = state_snap.get("status", "PENDING")
-
-                    if not state_snap.get("retrieved_rules"):
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="RULES")
-                    elif not state_snap.get("current_draft"):
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="DRAFTER")
-                    elif len(logs) > prev_log_len and logs[-1].get("status") == "FAIL":
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="FEEDBACK_YELLOW")
-                        time.sleep(0.55)
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="DRAFTER_REVISE")
-                        time.sleep(0.55)
-                    elif rev_count > prev_rev_count and status_now != "PASS":
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="CRITIC_REAUDIT")
-                        time.sleep(0.50)
-                    elif status_now == "PASS":
-                        if prev_log_len > 0:
-                            with live_box.container():
-                                render_drafter_critic_animation(logs, "PENDING", live_stage="CRITIC_REAUDIT")
-                            time.sleep(0.45)
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, "PASS", live_stage="PASS")
-                        time.sleep(0.35)
-                    else:
-                        with live_box.container():
-                            render_drafter_critic_animation(logs, status_now, live_stage="CRITIC")
-
-                    prev_log_len = len(logs)
-                    prev_rev_count = rev_count
-
-                live_box.empty()
-                st.session_state["last_result"] = result
-                st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
-
-                if use_ai_image:
-                    with st.spinner("Shooting custom AI product photography for your SKU..."):
-                        st.session_state["hero_image_uri"] = _shoot_hero_visuals(
-                            sku_brief.strip(),
-                            brand_palette.strip(),
-                            multi_angle=multi_angle_ai,
+            if demo_mode:
+                with loader_slot.container():
+                    render_generating_button_loader()
+                demo_steps = [
+                    ("RULES", [], 0.35),
+                    ("DRAFTER", [], 0.40),
+                    ("CRITIC", [], 0.40),
+                    ("FEEDBACK_YELLOW", [DEMO_REPLAY_STATE["audit_log"][0]], 0.55),
+                    ("DRAFTER_REVISE", [DEMO_REPLAY_STATE["audit_log"][0]], 0.60),
+                    ("CRITIC_REAUDIT", DEMO_REPLAY_STATE["audit_log"][:2], 0.50),
+                    ("PASS", DEMO_REPLAY_STATE["audit_log"], 0.40),
+                ]
+                for stg, partial_log, wait_s in demo_steps:
+                    with live_box.container():
+                        render_drafter_critic_animation(
+                            partial_log,
+                            "PASS" if stg == "PASS" else "PENDING",
+                            live_stage=stg,
                         )
-                else:
-                    st.session_state["hero_image_uri"] = None
-
+                    time.sleep(wait_s)
+                loader_slot.empty()
+                live_box.empty()
+                st.session_state["last_result"] = DEMO_REPLAY_STATE
+                st.session_state["last_elapsed"] = 3.20
+                st.session_state["hero_image_uri"] = None
                 if market_leader.strip():
-                    with st.spinner(f"Running POP & POD benchmark against {market_leader.strip()}..."):
-                        st.session_state["pop_pod_leader_input"] = market_leader.strip()
-                        st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                            sku_brief.strip(),
-                            market_leader.strip(),
-                            demo_mode=False,
-                        )
+                    st.session_state["pop_pod_leader_input"] = market_leader.strip()
+                    st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
+                        sku_brief.strip(),
+                        market_leader.strip(),
+                        demo_mode=True,
+                    )
+            else:
+                with loader_slot.container():
+                    render_generating_button_loader()
+                start_t = time.perf_counter()
+                try:
+                    graph = build_m1_graph()
+                    initial_state: BrandStudioState = {
+                        "sku_brief": sku_brief.strip(),
+                        "brand_palette": brand_palette.strip(),
+                        "retrieved_rules": "",
+                        "current_draft": None,
+                        "audit_log": [],
+                        "revision_count": 0,
+                        "max_revisions": max_revisions,
+                        "status": "PENDING",
+                    }
+                    result = initial_state
+                    prev_log_len = 0
+                    prev_rev_count = 0
 
-                btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_live")
-            except Exception as exc:
-                live_box.empty()
-                btn_slot.button("Generate & Audit Creative Pack", type="primary", use_container_width=True, key="btn_done_err")
-                st.error(
-                    f"API execution stopped: {exc}\n\n"
-                    "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar or switch "
-                    "the Gemini model name in src/agents/m1_creative_loop.py if free-tier quota is full."
-                )
+                    for state_snap in graph.stream(initial_state, stream_mode="values"):
+                        result = state_snap
+                        logs = state_snap.get("audit_log", [])
+                        rev_count = state_snap.get("revision_count", 0)
+                        status_now = state_snap.get("status", "PENDING")
+
+                        if not state_snap.get("retrieved_rules"):
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="RULES")
+                        elif not state_snap.get("current_draft"):
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="DRAFTER")
+                        elif len(logs) > prev_log_len and logs[-1].get("status") == "FAIL":
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="FEEDBACK_YELLOW")
+                            time.sleep(0.55)
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="DRAFTER_REVISE")
+                            time.sleep(0.55)
+                        elif rev_count > prev_rev_count and status_now != "PASS":
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="CRITIC_REAUDIT")
+                            time.sleep(0.50)
+                        elif status_now == "PASS":
+                            if prev_log_len > 0:
+                                with live_box.container():
+                                    render_drafter_critic_animation(logs, "PENDING", live_stage="CRITIC_REAUDIT")
+                                time.sleep(0.45)
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, "PASS", live_stage="PASS")
+                            time.sleep(0.35)
+                        else:
+                            with live_box.container():
+                                render_drafter_critic_animation(logs, status_now, live_stage="CRITIC")
+
+                        prev_log_len = len(logs)
+                        prev_rev_count = rev_count
+
+                    loader_slot.empty()
+                    live_box.empty()
+                    st.session_state["last_result"] = result
+                    st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
+
+                    if use_ai_image:
+                        with st.spinner("Shooting custom AI product photography for your SKU..."):
+                            st.session_state["hero_image_uri"] = _shoot_hero_visuals(
+                                sku_brief.strip(),
+                                brand_palette.strip(),
+                                multi_angle=multi_angle_ai,
+                            )
+                    else:
+                        st.session_state["hero_image_uri"] = None
+
+                    if market_leader.strip():
+                        with st.spinner(f"Running POP & POD benchmark against {market_leader.strip()}..."):
+                            st.session_state["pop_pod_leader_input"] = market_leader.strip()
+                            st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
+                                sku_brief.strip(),
+                                market_leader.strip(),
+                                demo_mode=False,
+                            )
+                except Exception as exc:
+                    loader_slot.empty()
+                    live_box.empty()
+                    st.error(
+                        f"API execution stopped: {exc}\n\n"
+                        "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar."
+                    )
 
     if "last_result" in st.session_state:
         res = st.session_state["last_result"]
@@ -466,6 +500,11 @@ with tab_studio:
 
         # Renders POP & POD comparison right below the generated ad pack
         render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
+        render_sfa_and_learning_section(
+            category_name=st.session_state.get("category_preset_select", first_category),
+            current_brief=sku_brief,
+            market_leader=market_leader,
+            draft=locals().get("draft"),
+            demo_mode=demo_mode,
+        )
 
-with tab_rules:
-    render_rulebook_editor(RULES_FILE)

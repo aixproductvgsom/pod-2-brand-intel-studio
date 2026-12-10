@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from src.utils.llm_router import get_api_keys, invoke_structured_llm
+from src.utils.campaign_memory import get_learned_prompt_context
 
 load_dotenv(override=True) # Loads GOOGLE_API_KEY from your .env file
 #==========================================================
@@ -107,6 +108,8 @@ def drafter_node(state: BrandStudioState) -> dict:
     attempt = state["revision_count"] + 1
     print(f"[2/3] Drafter writing Attempt #{attempt}...", flush=True)
     correction_notes = ""
+    learned_context = get_learned_prompt_context(state["sku_brief"])
+    learned_block = f"\n\n{learned_context}" if learned_context else ""
 
     if not state["audit_log"]:
         prompt = (
@@ -116,6 +119,7 @@ def drafter_node(state: BrandStudioState) -> dict:
             f"SKU BRIEF:\n{state['sku_brief']}\n\n"
             f"APPROVED BRAND PALETTE:\n{state['brand_palette']}"
             f"{correction_notes}"
+            f"{learned_block}"
         )
     else:
         history ="\n".join(

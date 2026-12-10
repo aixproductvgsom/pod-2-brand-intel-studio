@@ -1,0 +1,111 @@
+{
+  "Beverages": {
+    "Quick Commerce (10-Min)": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 44.5,
+        "weekly_unit_velocity": 1840,
+        "stock_cover_days": 1.8,
+        "fill_rate_pct": 81.0,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 74.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 46.0,
+        "weekly_unit_velocity": 4620,
+        "stock_cover_days": 6.4,
+        "fill_rate_pct": 96.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 68.0
+      }
+    },
+    "General Trade / Kirana": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 39.0,
+        "weekly_unit_velocity": 1290,
+        "stock_cover_days": 1.4,
+        "fill_rate_pct": 76.0,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 82.0
+      }
+    }
+  },
+  "Packaged Snacks": {
+    "Quick Commerce (10-Min)": {
+      "Metro Dark Stores": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 51.0,
+        "weekly_unit_velocity": 2950,
+        "stock_cover_days": 7.2,
+        "fill_rate_pct": 97.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 71.0
+      },
+      "Guwahati Urban Cluster": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 49.5,
+        "weekly_unit_velocity": 1120,
+        "stock_cover_days": 2.1,
+        "fill_rate_pct": 84.5,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 79.0
+      }
+    }
+  },
+  "Fresh Dairy & Paneer": {
+    "Quick Commerce (10-Min)": {
+      "Metro Dark Stores": {
+        "sku_code": "GA-MP-200",
+        "sku_name": "GauAmrit Malai Fresh Paneer (200g Pack)",
+        "mrp_inr": 95,
+        "gross_margin_pct": 33.0,
+        "weekly_unit_velocity": 3400,
+        "stock_cover_days": 1.5,
+        "fill_rate_pct": 83.0,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Amul Malai Paneer",
+        "rival_avg_price_inr": 92,
+        "rival_distribution_share_pct": 77.0
+      }
+    }
+  },
+  "Coffee & Cold Brew": {
+    "Quick Commerce (10-Min)": {
+      "Metro Dark Stores": {
+        "sku_code": "MR-HC-200",
+        "sku_name": "Malnad Roast Hazelnut Cold Brew (200ml Bottle)",
+        "mrp_inr": 110,
+        "gross_margin_pct": 54.0,
+        "weekly_unit_velocity": 1980,
+        "stock_cover_days": 8.0,
+        "fill_rate_pct": 98.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Nescafe Ready-to-Drink & Blue Tokai",
+        "rival_avg_price_inr": 120,
+        "rival_distribution_share_pct": 64.0
+      }
+    }
+  }
+}
