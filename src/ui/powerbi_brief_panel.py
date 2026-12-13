@@ -56,6 +56,7 @@ def render_powerbi_brief_builder(selected_preset_name: str, demo_mode: bool = Fa
                 st.session_state["market_leader_box"] = result["recommended_benchmark"]
                 st.session_state["pop_pod_leader_input"] = result["recommended_benchmark"]
                 st.session_state["pbi_last_trace"] = result
+                st.rerun()
 
         trace_bundle = st.session_state.get("pbi_last_trace")
         if trace_bundle:

@@ -1,5 +1,16 @@
 [
   {
+    "timestamp": "2026-12-13 12:05",
+    "category": "Beverages (Benchmark: Coca-Cola / Pepsi)",
+    "sku_snippet": "Drive new category trial for ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can) at parit",
+    "winning_hook": "Beat the 3 PM afternoon slump with refreshing Tulsi-Ginger Sparkling Iced Tea at just Rs. 40.",
+    "observed_ctr_pct": 6.2,
+    "territory": "Metro Quick-Commerce & Modern Trade",
+    "units_ordered": 180,
+    "sell_through_pct": 91,
+    "lesson_note": "Rs. price anchor + afternoon occasion cue lifted conversion while P1 restock prevented stock-outs."
+  },
+  {
     "timestamp": "2026-12-10 11:51",
     "category": "Beverages (Benchmark: Coca-Cola / Pepsi)",
     "sku_snippet": "Launch Campaign for 'ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)', Rs. 40. Highli",

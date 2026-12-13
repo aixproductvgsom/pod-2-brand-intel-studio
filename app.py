@@ -1,3 +1,4 @@
+import base64
 import html as html_lib
 import json
 import os
@@ -6,17 +7,6 @@ import time
 from pathlib import Path
 
 import streamlit as st
-
-try:
-    from src.agents.m0_market_intel import (
-        format_brief_with_intel,
-        render_market_intel_card,
-        run_market_intel,
-    )
-except Exception:
-    format_brief_with_intel = lambda brief, _intel=None: brief  # noqa: E731
-    render_market_intel_card = lambda _intel=None: None  # noqa: E731
-    run_market_intel = lambda *args, **kwargs: None  # noqa: E731
 
 try:
     for key_name in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
@@ -32,20 +22,115 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.agents.m1_creative_loop import BrandStudioState, build_m1_graph
 from src.agents.m2_pop_pod import generate_pop_pod_analysis
-from src.ui.background import render_page_background, trigger_boot_replay
 from src.ui.ab_arena import render_ab_testing_arena
+from src.ui.background import render_page_background, trigger_boot_replay
 from src.ui.header import render_studio_header
 import src.ui.mockups as mockups_ui
-from src.ui.mockups import render_ad_mockup, render_palette_swatches
 from src.ui.pop_pod_arena import render_pop_pod_section
-from src.ui.powerbi_brief_panel import render_powerbi_brief_builder
-from src.ui.sfa_arena import render_sfa_and_learning_section
 from src.ui.presets import CATEGORY_PRESETS
 from src.ui.rulebook_editor import render_rulebook_editor
 from src.ui.telemetry import render_drafter_critic_animation, render_generating_button_loader
+from src.utils.campaign_memory import load_memories
+
+try:
+    from src.ui.powerbi_brief_panel import render_powerbi_brief_builder
+except Exception:
+    render_powerbi_brief_builder = None
+
+try:
+    from src.ui.sfa_arena import render_sfa_and_learning_section
+except Exception:
+    render_sfa_and_learning_section = None
 
 RULES_FILE = PROJECT_ROOT / "data" / "brand_guidelines" / "fmcg_claims_rules.md"
 
+
+def _format_latency(seconds_val: float) -> tuple[str, str]:
+    """Formats latency cleanly so multi-loop free-tier runs read gracefully."""
+    s = float(seconds_val or 0.0)
+    if s >= 60.0:
+        mins = int(s // 60)
+        rem = int(round(s % 60))
+        return f"{mins}m {rem:02d}s", "Multi-agent RAG + BI pass"
+    return f"{s:.2f}s", "Real-time neural pass"
+
+
+def _render_hud_section_title(stage_tag: str, title: str, subtitle: str = "") -> None:
+    """Renders distinct major stage headers with a gold spine, cyan stage badge, and muted subtitle."""
+    sub_html = (
+        f"<div style='font-family:\"Plus Jakarta Sans\",sans-serif;color:#94A3B8;"
+        f"font-size:12.5px;margin-top:4px;line-height:1.45;'>{html_lib.escape(subtitle)}</div>"
+        if subtitle
+        else ""
+    )
+    st.markdown(
+        f"<div style='margin:24px 0 14px 0;padding:12px 16px;"
+        f"background:linear-gradient(90deg, rgba(189,159,103,0.11) 0%, rgba(13,20,30,0.45) 55%, transparent 100%);"
+        f"border-left:4px solid #BD9F67;border-bottom:1px solid rgba(189,159,103,0.22);border-radius:0 10px 10px 0;'>"
+        f"<div style='display:inline-block;background:rgba(0,245,212,0.12);border:1px solid rgba(0,245,212,0.38);"
+        f"color:#00F5D4;font-family:\"JetBrains Mono\",monospace;font-size:10px;font-weight:700;"
+        f"letter-spacing:1.4px;padding:2px 9px;border-radius:999px;margin-bottom:6px;'>"
+        f"{html_lib.escape(stage_tag)}</div>"
+        f"<div style='font-family:\"Orbitron\",sans-serif;font-size:18.5px;font-weight:700;"
+        f"color:#F8FAFC;letter-spacing:0.6px;'>{html_lib.escape(title)}</div>"
+        f"{sub_html}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _render_cognitive_pipeline_ribbon(slot=None, running_stage: int | None = None) -> None:
+    """Renders and live-updates the 5-stage Cognitive Enterprise status strip."""
+    target = slot if slot is not None else st
+
+    has_bi = "pbi_last_trace" in st.session_state
+    has_res = "last_result" in st.session_state
+    res_passed = has_res and st.session_state["last_result"].get("status") == "PASS"
+    has_pop = "pop_pod_result" in st.session_state
+    has_sfa = ("sfa_plan_result" in st.session_state) or st.session_state.get("outcome_saved_this_run", False)
+    mem_count = len(load_memories())
+
+    stages = [
+        (1, "01 OBSERVE", "Power BI & Shelf KPIs", has_bi or has_res),
+        (2, "02 AUDIT", "FAISS RAG & Critic Gate", res_passed),
+        (3, "03 PREDICT", "A/B CTR & Ad Suite", has_res),
+        (4, "04 POSITION", "POP / POD Benchmark", has_pop),
+        (5, "05 ACT & LEARN", f"Field SFA & Memory ({mem_count})" if mem_count else "Field SFA & Memory", has_sfa),
+    ]
+
+    cards_html = []
+    for idx, code, desc, done in stages:
+        is_running = (running_stage == idx)
+        if is_running:
+            bd = "#FACC15"
+            bg = "linear-gradient(145deg, rgba(250,204,21,0.18), rgba(12,20,30,0.94))"
+            dot = "#FDE047"
+            status_lbl = "RUNNING..."
+        elif done:
+            bd = "#10B981"
+            bg = "linear-gradient(145deg, rgba(16,185,129,0.16), rgba(12,20,30,0.94))"
+            dot = "#34D399"
+            status_lbl = "ACTIVE"
+        else:
+            bd = "rgba(189,159,103,0.26)"
+            bg = "rgba(13,20,29,0.86)"
+            dot = "#64748B"
+            status_lbl = "READY"
+
+        cards_html.append(
+            f"<div style='flex:1;min-width:145px;background:{bg};border:1px solid {bd};"
+            f"border-radius:10px;padding:9px 12px;transition:all 0.25s ease;'>"
+            f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;'>"
+            f"<span style='font-family:\"Orbitron\",sans-serif;font-size:10.5px;font-weight:800;color:#BD9F67;letter-spacing:0.8px;'>{code}</span>"
+            f"<span style='font-family:\"JetBrains Mono\",monospace;font-size:9px;font-weight:700;color:{dot};'>&bull; {status_lbl}</span>"
+            f"</div>"
+            f"<div style='font-size:11.5px;font-weight:600;color:#E2E8F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{desc}</div>"
+            f"</div>"
+        )
+
+    target.markdown(
+        f"<div style='display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px 0;'>{''.join(cards_html)}</div>",
+        unsafe_allow_html=True,
+    )
 
 def _shoot_hero_visuals(brief_text: str, palette_text: str, custom_dir: str = "", multi_angle: bool = False):
     if hasattr(mockups_ui, "generate_ai_hero_suite"):
@@ -94,18 +179,18 @@ DEMO_REPLAY_STATE = {
         },
     ],
     "current_draft": {
-        "hook_variant_a": "Power through your afternoon with low-sugar Zestleaf Tulsi-Ginger Iced Tea for just Rs. 40. ",
-        "hook_variant_b": "Need a crisp afternoon desk break? Sip the cooling blend of Tulsi and Ginger in every can.",
+        "hook_variant_a": "Power through your 3 PM afternoon slump with low-sugar ZestLeaf Tulsi-Ginger Iced Tea at Rs. 40.",
+        "hook_variant_b": "Upgrade your afternoon desk ritual: sip crisp brewed Tulsi and zesty Ginger refreshment.",
         "promo_copy": (
-            "Refresh your afternoon with new Zestleaf Tulsi-Ginger Iced Tea (250ml Can) at Rs. 40. "
-            "Crafted with aromatic tulsi and zesty ginger notes for crisp, low-sugar refreshment. "
+            "Refresh your afternoon with new ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can) at Rs. 40. "
+            "Crafted with real brewed tulsi and zesty ginger notes for crisp, low-sugar refreshment. "
             "Order chilled on quick-commerce today. *Contains naturally occurring sugars. Check pack "
             "labels for nutritional panel."
         ),
         "format_specs": [
             {
                 "aspect_ratio": "1:1",
-                "headline": "Refresh Your Afternoon for Rs. 40",
+                "headline": "Beat the 3 PM Slump for Rs. 40",
                 "visual_layout": (
                     "Top Zone: #1B4332 header bar with #F4EFE6 product title. Middle Zone: Chilled 250ml "
                     "ZestLeaf can framed by fresh tulsi leaves and #E07A5F Citrus Accent badges. "
@@ -116,23 +201,23 @@ DEMO_REPLAY_STATE = {
             },
             {
                 "aspect_ratio": "9:16",
-                "headline": "Crisp Low-Sugar Tea Break",
+                "headline": "Mindful 3 PM Refreshment at Rs. 40",
                 "visual_layout": (
                     "Top Zone: #F4EFE6 canvas featuring bold #1B4332 headline. Middle Zone: Vertical "
                     "chilled ZestLeaf can against a #E07A5F accent splash. Bottom-Right Zone: Mandatory "
                     "FSSAI license placement and 250ml net weight callout on #F4EFE6 with #1F2933 text."
                 ),
-                "cta_text": "Order Fast",
+                "cta_text": "Try ZestLeaf",
             },
             {
                 "aspect_ratio": "16:9",
-                "headline": "Tulsi-Ginger Iced Tea. Just Rs. 40.",
+                "headline": "Break Your Soda Routine for Rs. 40",
                 "visual_layout": (
                     "Left Zone: #1B4332 split panel with ZestLeaf can and #E07A5F callout badge. "
                     "Right Zone: #F4EFE6 panel with #1F2933 copy. Bottom-Right Zone: Mandatory FSSAI "
                     "license placement and 250ml net weight callout on #F4EFE6 with #1F2933 text."
                 ),
-                "cta_text": "Buy Instant",
+                "cta_text": "Order Fresh Pack",
             },
         ],
     },
@@ -147,6 +232,8 @@ st.set_page_config(
     initial_sidebar_state="collapsed" if is_embed else "expanded",
 )
 
+render_page_background(enable_boot=not is_embed)
+
 if not is_embed:
     with st.sidebar:
         st.markdown("### Studio Controls")
@@ -158,7 +245,7 @@ if not is_embed:
         use_ai_image = st.toggle(
             "Generate Custom AI Product Photo (Gemini Image)",
             value=True,
-            help="Generates bespoke studio product photos matched to your exact SKU and hex palette.",
+            help="Generates a bespoke studio product photo matched to your exact SKU and hex palette.",
         )
         multi_angle_ai = st.toggle(
             "Multi-Angle AI Shoot (Separate 1:1, 9:16 & 16:9 Photos)",
@@ -167,7 +254,7 @@ if not is_embed:
         )
         max_revisions = st.slider("Max Self-Correction Attempts", min_value=1, max_value=5, value=5)
         st.divider()
-        if st.button("Replay Robotic Intro", use_container_width=True):
+        if st.button("⟲ Replay Robotic Intro", use_container_width=True):
             trigger_boot_replay()
             st.rerun()
         st.divider()
@@ -179,10 +266,8 @@ else:
     multi_angle_ai = False
     max_revisions = 5
 
-just_booted = render_page_background(enable_boot=not is_embed)
-
 if not is_embed:
-    render_studio_header(delay_s=3.45 if just_booted else 0.10)
+    render_studio_header()
 
 
 def _on_category_change() -> None:
@@ -192,6 +277,7 @@ def _on_category_change() -> None:
     st.session_state["brand_palette_box"] = preset["palette"]
     st.session_state["market_leader_box"] = preset["market_leader"]
     st.session_state["pop_pod_leader_input"] = preset["market_leader"]
+    st.session_state.pop("custom_uploaded_uri", None)
 
 
 first_category = next(iter(CATEGORY_PRESETS))
@@ -202,48 +288,48 @@ if "brand_palette_box" not in st.session_state:
 if "market_leader_box" not in st.session_state:
     st.session_state["market_leader_box"] = CATEGORY_PRESETS[first_category]["market_leader"]
 
+# Top Workspace Switcher + 5-Stage Cognitive Enterprise Pipeline Ribbon
 NAV_OPTIONS = ["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"]
-if hasattr(st, "segmented_control"):
-    active_view = st.segmented_control(
-        "Studio Workspace",
-        NAV_OPTIONS,
-        default=NAV_OPTIONS[0],
-        label_visibility="collapsed",
-        key="studio_nav_view",
-    ) or NAV_OPTIONS[0]
-else:
-    active_view = st.radio(
-        "Studio Workspace",
-        NAV_OPTIONS,
-        horizontal=True,
-        label_visibility="collapsed",
-        key="studio_nav_view",
-    )
+nav_col, _ = st.columns([1.2, 1])
+with nav_col:
+    if hasattr(st, "segmented_control"):
+        active_view = st.segmented_control(
+            "Studio Workspace",
+            NAV_OPTIONS,
+            default=NAV_OPTIONS[0],
+            label_visibility="collapsed",
+            key="studio_nav_view",
+        ) or NAV_OPTIONS[0]
+    else:
+        active_view = st.radio(
+            "Studio Workspace",
+            NAV_OPTIONS,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="studio_nav_view",
+        )
 
-st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+ribbon_slot = st.empty()
+_render_cognitive_pipeline_ribbon(slot=ribbon_slot)
 
 if active_view == "Rulebook Sandbox (Assessor)":
     render_rulebook_editor(RULES_FILE)
 else:
-    render_powerbi_brief_builder(
-        st.session_state.get("category_preset_select", first_category),
-        demo_mode=demo_mode,
-    )
+    if render_powerbi_brief_builder is not None:
+        render_powerbi_brief_builder(
+            st.session_state.get("category_preset_select", first_category),
+            demo_mode=demo_mode,
+        )
 
     with st.container(border=True):
         col_left, col_right = st.columns([1.15, 1], gap="large")
 
         with col_left:
-            preset_choice = st.selectbox(
+            st.selectbox(
                 "Select Product Category Preset",
                 list(CATEGORY_PRESETS.keys()),
                 key="category_preset_select",
                 on_change=_on_category_change,
-            )
-            target_city = st.selectbox(
-                "Target Launch City (Live Shelf & Demand Intel)",
-                ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Chennai"],
-                key="target_city_select",
             )
             sku_brief = st.text_area(
                 "SKU Campaign Brief",
@@ -258,7 +344,7 @@ else:
                 key="brand_palette_box",
             )
             st.caption("Approved Brand Swatches")
-            render_palette_swatches(brand_palette)
+            mockups_ui.render_palette_swatches(brand_palette)
             st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
             market_leader = st.text_input(
                 "Market Standard Benchmark (for POP / POD Analysis)",
@@ -272,32 +358,22 @@ else:
         use_container_width=True,
         key="btn_main_generate",
     )
+
     loader_slot = st.empty()
     live_box = st.empty()
 
-    if run_clicked:
+if run_clicked:
         if not sku_brief.strip():
             st.warning("Enter an SKU campaign brief before running.")
         else:
             st.session_state.pop("last_result", None)
             st.session_state.pop("pop_pod_result", None)
             st.session_state.pop("sfa_plan_result", None)
-            st.session_state.pop("last_market_intel", None)
+            st.session_state.pop("custom_uploaded_uri", None)
+            st.session_state.pop("outcome_saved_this_run", None)
 
-            enriched_brief = sku_brief.strip()
-            try:
-                intel_data = run_market_intel(
-                    category=preset_choice,
-                    sku_brief=sku_brief.strip(),
-                    market_leader=market_leader.strip(),
-                    city=target_city,
-                    demo_mode=demo_mode,
-                )
-                st.session_state["last_market_intel"] = intel_data
-                enriched_brief = format_brief_with_intel(sku_brief.strip(), intel_data)
-            except Exception as intel_exc:
-                st.session_state["last_market_intel"] = None
-                st.caption(f"Live market intel skipped ({intel_exc}); continuing with standard brief.")
+            # Stage 02 lights up yellow ("RUNNING...") immediately on click
+            _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=2)
 
             if demo_mode:
                 with loader_slot.container():
@@ -324,13 +400,36 @@ else:
                 st.session_state["last_result"] = DEMO_REPLAY_STATE
                 st.session_state["last_elapsed"] = 3.20
                 st.session_state["hero_image_uri"] = None
+
+                # Stage 02 & 03 lock green; Stage 04 pulses yellow
+                _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=4)
                 if market_leader.strip():
                     st.session_state["pop_pod_leader_input"] = market_leader.strip()
                     st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                        enriched_brief,
+                        sku_brief.strip(),
                         market_leader.strip(),
                         demo_mode=True,
                     )
+
+                # Pre-populate Stage 05 SFA plan so all 5 cards lock green on render
+                try:
+                    from src.agents.m3_sfa_replenishment import generate_sfa_action_plan
+
+                    _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=5)
+                    st.session_state["sfa_plan_result"] = generate_sfa_action_plan(
+                        sku_brief=sku_brief.strip(),
+                        market_leader=market_leader.strip(),
+                        pop_pod_data=st.session_state.get("pop_pod_result"),
+                        territory=st.session_state.get(
+                            "sfa_territory_select",
+                            "Guwahati Urban & Quick-Commerce Cluster",
+                        ),
+                        demo_mode=True,
+                    )
+                except Exception:
+                    pass
+
+                st.rerun()
             else:
                 with loader_slot.container():
                     render_generating_button_loader()
@@ -338,7 +437,7 @@ else:
                 try:
                     graph = build_m1_graph()
                     initial_state: BrandStudioState = {
-                        "sku_brief": enriched_brief,
+                        "sku_brief": sku_brief.strip(),
                         "brand_palette": brand_palette.strip(),
                         "retrieved_rules": "",
                         "current_draft": None,
@@ -394,83 +493,157 @@ else:
                     st.session_state["last_result"] = result
                     st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
 
+                    # Stage 02 locks green; Stage 03 pulses yellow while AI photography shoots
+                    _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=3)
                     if use_ai_image:
                         with st.spinner("Shooting custom AI product photography for your SKU..."):
                             st.session_state["hero_image_uri"] = _shoot_hero_visuals(
-                                enriched_brief,
+                                sku_brief.strip(),
                                 brand_palette.strip(),
                                 multi_angle=multi_angle_ai,
                             )
                     else:
                         st.session_state["hero_image_uri"] = None
 
+                    # Stage 03 locks green; Stage 04 pulses yellow during POP/POD benchmark
+                    _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=4)
                     if market_leader.strip():
                         with st.spinner(f"Running POP & POD benchmark against {market_leader.strip()}..."):
                             st.session_state["pop_pod_leader_input"] = market_leader.strip()
                             st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-                                enriched_brief,
+                                sku_brief.strip(),
                                 market_leader.strip(),
                                 demo_mode=False,
                             )
+
+                    # Stage 04 locks green; Stage 05 pulses yellow while SFA builds
+                    try:
+                        from src.agents.m3_sfa_replenishment import generate_sfa_action_plan
+
+                        _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=5)
+                        with st.spinner("Computing Field SFA outlet replenishment plan..."):
+                            st.session_state["sfa_plan_result"] = generate_sfa_action_plan(
+                                sku_brief=sku_brief.strip(),
+                                market_leader=market_leader.strip(),
+                                pop_pod_data=st.session_state.get("pop_pod_result"),
+                                territory=st.session_state.get(
+                                    "sfa_territory_select",
+                                    "Guwahati Urban & Quick-Commerce Cluster",
+                                ),
+                                demo_mode=False,
+                            )
+                    except Exception:
+                        pass
+
+                    st.rerun()
                 except Exception as exc:
                     loader_slot.empty()
                     live_box.empty()
+                    _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
                     st.error(
                         f"API execution stopped: {exc}\n\n"
                         "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar."
                     )
-
-    if "last_result" in st.session_state:
+                    
+    # Post-Run Command Center (With Instant Result Sub-Navigation)
+if "last_result" in st.session_state:
         res = st.session_state["last_result"]
         elapsed = st.session_state.get("last_elapsed", 0)
-        st.divider()
-
-        try:
-            render_market_intel_card(st.session_state.get("last_market_intel"))
-        except Exception:
-            pass
-
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Final Compliance Status", str(res.get("status", "PENDING")))
-        m2.metric("Self-Correction Loops", f"{res.get('revision_count', 0)} attempt(s)")
-        m3.metric("Total Latency", f"{elapsed}s")
-
-        st.subheader("Self-Auditing Trail (Animated Drafter ↔ Critic Loop)")
-        render_drafter_critic_animation(res.get("audit_log", []), res.get("status", "PENDING"))
-
-        for entry in res.get("audit_log", []):
-            is_pass = entry["status"] == "PASS"
-            badge = "PASS" if is_pass else f"FAIL ({', '.join(entry['violated_rule_ids'])})"
-            with st.expander(f"Attempt #{entry['attempt']} - {badge}", expanded=True):
-                if is_pass:
-                    st.success(entry["feedback"])
-                else:
-                    st.warning(entry["feedback"])
-
         draft = res.get("current_draft")
-        if draft:
-            st.subheader("A/B Variant Testing Studio")
+        lat_str, lat_note = _format_latency(elapsed)
+
+        st.divider()
+        m1, m2, m3 = st.columns(3)
+        m1.metric(
+            "Final Compliance Status",
+            res["status"],
+            delta="100% FSSAI & ASCI Verified" if res["status"] == "PASS" else "Action Required",
+        )
+        m2.metric(
+            "Self-Correction Loops",
+            f"{res['revision_count']} attempt(s)",
+            delta="Autonomous RAG Healing" if res["revision_count"] > 1 else "First-Pass Clean",
+        )
+        m3.metric("Total Pipeline Time", lat_str, delta=lat_note, delta_color="off")
+
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+        RESULT_VIEWS = [
+            "All Sections (Full Scroll)",
+            "01 · Compliance Audit Trail",
+            "02 · A/B Arena & Ad Mockups",
+            "03 · POP / POD Benchmark",
+            "04 · Field SFA & Memory",
+        ]
+        if hasattr(st, "segmented_control"):
+            result_section = st.segmented_control(
+                "Jump to Output Stage",
+                RESULT_VIEWS,
+                default=RESULT_VIEWS[0],
+                label_visibility="collapsed",
+                key="result_stage_switcher",
+            ) or RESULT_VIEWS[0]
+        else:
+            result_section = st.radio(
+                "Jump to Output Stage",
+                RESULT_VIEWS,
+                horizontal=True,
+                label_visibility="collapsed",
+                key="result_stage_switcher",
+            )
+
+        show_all = result_section == "All Sections (Full Scroll)"
+
+        # SECTION 1: COMPLIANCE TELEMETRY & AUDIT LOGS
+        if show_all or result_section.startswith("01"):
+            _render_hud_section_title(
+                "STAGE 02 // REGULATORY GOVERNANCE",
+                "Self-Auditing Trail (Drafter ↔ Critic RAG Loop)",
+                "Autonomous verification against FSSAI claims, ASCI comparative rules, and brand hex guardrails.",
+            )
+            render_drafter_critic_animation(res.get("audit_log", []), res.get("status", "PENDING"))
+
+            for entry in res.get("audit_log", []):
+                is_pass = entry["status"] == "PASS"
+                badge = "PASS" if is_pass else f"FAIL ({', '.join(entry['violated_rule_ids'])})"
+                with st.expander(f"Attempt #{entry['attempt']} — {badge}", expanded=not is_pass or len(res.get("audit_log", [])) == 1):
+                    if is_pass:
+                        st.success(entry["feedback"])
+                    else:
+                        st.warning(entry["feedback"])
+
+        # SECTION 2: A/B VARIANT STUDIO & MULTI-FORMAT VISUAL MOCKUPS
+        if draft and (show_all or result_section.startswith("02")):
+            _render_hud_section_title(
+                "STAGE 03 // CREATIVE & CONVERSION PREDICTION",
+                "A/B Hook Split-Testing Studio",
+                "Pre-flight CTR, 3-second scroll-stop hold, and Kotler value-lever comparison.",
+            )
             promoted_hook = render_ab_testing_arena(draft, brand_palette, sku_brief)
 
             safe_copy = html_lib.escape(draft["promo_copy"])
             st.markdown(
-                f"<div style='background:rgba(18,26,36,0.92);border:1px solid rgba(189,159,103,0.32);"
+                f"<div style='background:rgba(18,26,36,0.94);border:1px solid rgba(189,159,103,0.34);"
                 f"border-left:4px solid #BD9F67;border-radius:12px;padding:16px 20px;margin:14px 0 22px 0;'>"
-                f"<div style='font-family:\"Orbitron\",sans-serif;font-size:11.5px;font-weight:700;"
+                f"<div style='font-family:\"Orbitron\",sans-serif;font-size:11px;font-weight:700;"
                 f"color:#BD9F67;letter-spacing:1px;margin-bottom:6px;'>PRIMARY AD COPY &amp; MANDATORY FOOTNOTES</div>"
                 f"<div style='color:#F1F5F9;font-size:14px;line-height:1.6;'>{safe_copy}</div>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
 
-            st.markdown("**Campaign Creative Suite (Brand-Locked Preview)**")
+            _render_hud_section_title(
+                "STAGE 03B // OMNI-CHANNEL VISUAL EXECUTION",
+                "Brand-Locked Creative Suite (1:1 · 9:16 · 16:9)",
+                "Bespoke product photography composited with approved brand hex tokens and statutory FSSAI zones.",
+            )
 
             with st.expander("Customize Product Photography (AI Art Direction or Upload Pack Photo)", expanded=False):
                 vc1, vc2 = st.columns([2.2, 1])
                 with vc1:
                     custom_art_dir = st.text_input(
                         "Custom Studio Art Direction",
-                        placeholder="e.g., Matte terracotta pouch surrounded by popped makhana, red chillies, moody rim light",
+                        placeholder="e.g., Chilled slim aluminum can surrounded by fresh tulsi leaves, ginger slices, moody rim light",
                         key="custom_photo_prompt",
                     )
                 with vc2:
@@ -478,56 +651,69 @@ else:
                     if st.button("Re-Shoot AI Photo", use_container_width=True):
                         with st.spinner("Rendering bespoke AI product photography..."):
                             suites = _shoot_hero_visuals(
-                                enriched_brief if "enriched_brief" in locals() else sku_brief.strip(),
+                                sku_brief.strip(),
                                 brand_palette.strip(),
                                 custom_dir=custom_art_dir,
                                 multi_angle=multi_angle_ai,
                             )
                             if suites:
+                                st.session_state.pop("custom_uploaded_uri", None)
                                 st.session_state["hero_image_uri"] = suites
                             else:
-                                st.warning("Gemini Image endpoint unavailable on current key/quota; showing SKU-matched preset angles.")
+                                st.warning("Gemini Image endpoint busy on current key; showing SKU-matched preset angles.")
 
-                uploaded_pack = st.file_uploader(
-                    "Or upload your own SKU product photo (PNG / JPG)",
-                    type=["png", "jpg", "jpeg", "webp"],
-                    key="custom_pack_upload",
-                )
+                up_col1, up_col2 = st.columns([3, 1])
+                with up_col1:
+                    uploaded_pack = st.file_uploader(
+                        "Or upload your own SKU product photo (PNG / JPG — overrides AI/preset photo immediately)",
+                        type=["png", "jpg", "jpeg", "webp"],
+                        key="custom_pack_upload",
+                    )
+                with up_col2:
+                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                    if st.button("Clear Uploaded Photo", use_container_width=True):
+                        st.session_state.pop("custom_uploaded_uri", None)
+
                 if uploaded_pack is not None:
-                    import base64 as _b64
-                    b64_str = _b64.b64encode(uploaded_pack.getvalue()).decode("utf-8")
+                    b64_str = base64.b64encode(uploaded_pack.getvalue()).decode("utf-8")
                     data_uri = f"data:{uploaded_pack.type};base64,{b64_str}"
-                    st.session_state["hero_image_uri"] = {"1:1": data_uri, "9:16": data_uri, "16:9": data_uri}
+                    st.session_state["custom_uploaded_uri"] = {
+                        "1:1": data_uri,
+                        "9:16": data_uri,
+                        "16:9": data_uri,
+                    }
+
+            # Uploaded packshot always takes highest priority over AI/stock fallback
+            active_hero_uri = st.session_state.get("custom_uploaded_uri") or st.session_state.get("hero_image_uri")
 
             specs_by_ratio = {s["aspect_ratio"]: dict(s) for s in draft["format_specs"]}
             if promoted_hook:
                 for ratio_key in specs_by_ratio:
                     specs_by_ratio[ratio_key]["headline"] = promoted_hook
 
-            hero_uri = st.session_state.get("hero_image_uri")
-
             row1_left, row1_right = st.columns([1.15, 0.85], gap="large")
             if "1:1" in specs_by_ratio:
                 with row1_left:
                     st.caption("Instagram & Quick-Commerce Feed (1:1)")
-                    render_ad_mockup(specs_by_ratio["1:1"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                    mockups_ui.render_ad_mockup(specs_by_ratio["1:1"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
                     with st.expander("Art Director Spec (1:1)"):
                         st.caption(specs_by_ratio["1:1"]["visual_layout"])
 
             if "9:16" in specs_by_ratio:
                 with row1_right:
                     st.caption("Stories & Reels Full-Screen Poster (9:16)")
-                    render_ad_mockup(specs_by_ratio["9:16"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                    mockups_ui.render_ad_mockup(specs_by_ratio["9:16"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
                     with st.expander("Art Director Spec (9:16)"):
                         st.caption(specs_by_ratio["9:16"]["visual_layout"])
 
             if "16:9" in specs_by_ratio:
                 st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
                 st.caption("Web Hero & YouTube Masthead Banner (16:9)")
-                render_ad_mockup(specs_by_ratio["16:9"], brand_palette, sku_brief, hero_image_uri=hero_uri)
+                mockups_ui.render_ad_mockup(specs_by_ratio["16:9"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
                 with st.expander("Art Director Spec (16:9)"):
                     st.caption(specs_by_ratio["16:9"]["visual_layout"])
 
+            st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
             st.download_button(
                 label="Download Compliant Creative Pack (JSON)",
                 data=json.dumps(draft, indent=2),
@@ -535,12 +721,16 @@ else:
                 mime="application/json",
             )
 
-        # Renders POP & POD comparison right below the generated ad pack
-        render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
-        render_sfa_and_learning_section(
-            category_name=st.session_state.get("category_preset_select", first_category),
-            current_brief=sku_brief,
-            market_leader=market_leader,
-            draft=locals().get("draft"),
-            demo_mode=demo_mode,
-        )
+        # SECTION 3: POP / POD COMPETITIVE BENCHMARK
+        if show_all or result_section.startswith("03"):
+            render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
+
+        # SECTION 4: FIELD SALES (SFA) REPLENISHMENT & COGNITIVE MEMORY
+        if (show_all or result_section.startswith("04")) and render_sfa_and_learning_section is not None:
+            render_sfa_and_learning_section(
+                category_name=st.session_state.get("category_preset_select", first_category),
+                current_brief=sku_brief,
+                market_leader=market_leader,
+                draft=draft,
+                demo_mode=demo_mode,
+            )

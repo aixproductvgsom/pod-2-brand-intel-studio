@@ -45,7 +45,7 @@ def render_studio_header(delay_s: float = 0.15) -> None:
               <rect x="5" y="33" width="26" height="3" rx="1.5"/>
             </svg>
           </div>
-          <div class="bmis-logo2">BRAND &amp; MARKET INTELLIGENCE</div>
+          <div class="bmis-logo2">RAND &amp; MARKET INTELLIGENCE</div>
         </div>
         <div class="bmis-logo-sub">Studio &bull; Pod 2</div>
         <span class="bmis-bottom-text">Autonomous FMCG Creative Generation &amp; RAG Compliance Loop</span>

@@ -326,6 +326,13 @@ def _extract_pack_details(sku_brief: str) -> dict:
     price_match = re.search(r"(?:Rs\.?|₹)\s*(\d+(?:/\w+)?)", sku_brief, re.IGNORECASE)
     price_tag = f"₹{price_match.group(1)}" if price_match else "₹40"
 
+    paren_pack = re.search(
+        r"\(([^)]*(?:\d+\s*(?:ml|l|g|kg)|can|pouch|bottle|pack|jar|tub|box)[^)]*)\)",
+        sku_brief,
+        re.IGNORECASE,
+    )
+    pack_format = paren_pack.group(1).strip() if paren_pack else ""
+
     unit_match = re.search(r"\b(\d+\s*(?:ml|l|g|kg))\b", sku_brief, re.IGNORECASE)
     if unit_match:
         net_wt = unit_match.group(1).replace(" ", "")
@@ -334,26 +341,76 @@ def _extract_pack_details(sku_brief: str) -> dict:
     else:
         net_wt = "Standard Pack"
 
+    if not pack_format:
+        pack_format = net_wt
+
+    action_stopwords = {
+        "drive", "new", "category", "trial", "launch", "campaign", "for", "promote",
+        "scale", "boost", "introduce", "build", "create", "execute", "run", "the",
+        "a", "an", "with", "on", "in", "at", "high-margin", "geo-target", "position",
+        "highlight", "address", "focus", "deliver", "capture", "target", "urban",
+    }
+
     quoted = re.search(r"['\"]([^'\"]+)['\"]", sku_brief)
+    known_brand = re.search(
+        r"\b(ZestLeaf|CrunchCraft|GauAmrit|Malnad Roast|AuraSkin|NammaKitchen)\b\s*([A-Za-z0-9\-\s]{0,36})",
+        sku_brief,
+        re.IGNORECASE,
+    )
     before_launch = re.search(r"^(.*?)\s+Launch Campaign", sku_brief, re.IGNORECASE)
+
+    brand_label = "BRAND"
+    variant_label = "Signature Edition"
 
     if quoted:
         clean_title = re.sub(r"\([^)]*\)", "", quoted.group(1)).strip()
         words = clean_title.split()
-        brand_label = words[0].upper() if words else "BRAND"
+        if len(words) >= 3 and words[1].lower() in {"roast", "foods", "farms", "dairy", "naturals", "kitchen", "brew"}:
+            brand_label = " ".join(words[:2]).upper()
+            variant_label = " ".join(words[2:]) or "Signature Edition"
+        elif words:
+            brand_label = words[0].upper()
+            variant_label = " ".join(words[1:]) or "Signature Edition"
+    elif known_brand:
+        brand_label = known_brand.group(1).upper()
+        raw_var = re.split(
+            r"\b(?:at|for|on|in|with|rs\.?|₹|\d+\s*(?:ml|l|g|kg))\b",
+            known_brand.group(2),
+            flags=re.IGNORECASE,
+        )[0]
+        variant_label = raw_var.strip(" ,.-(") or "Signature Edition"
     elif before_launch:
-        shop_words = [w for w in before_launch.group(1).split() if w.lower() not in {"the", "a", "an", "for"}]
+        shop_words = [
+            w for w in before_launch.group(1).split()
+            if w.lower() not in action_stopwords
+        ]
         brand_label = " ".join(shop_words[:2]).upper() if shop_words else "BRAND"
     else:
-        words = [w for w in re.findall(r"[A-Za-z0-9&]+", sku_brief) if w.lower() not in {"launch", "campaign", "for", "with"}]
-        brand_label = " ".join(words[:2]).upper() if words else "BRAND"
+        meaningful = [
+            w for w in re.findall(r"[A-Za-z0-9&-]+", sku_brief)
+            if w.lower() not in action_stopwords and not w.isdigit()
+        ]
+        if meaningful:
+            brand_label = meaningful[0].upper()
+            variant_label = " ".join(meaningful[1:4]) or "Signature Edition"
+
+    pills = []
+    for pat, label in globals().get("BENEFIT_CUE_PATTERNS", []):
+        if re.search(pat, sku_brief, re.IGNORECASE) and label not in pills:
+            pills.append(label)
+        if len(pills) == 2:
+            break
+    if pack_format and len(pills) < 2:
+        pills.append(pack_format.upper())
 
     return {
-        "brand": brand_label[:16],
+        "brand": brand_label[:18],
+        "variant": variant_label[:42],
+        "pack_format": pack_format,
         "price": price_tag,
         "net_wt": net_wt,
+        "pills": pills,
     }
-
 
 def _hex_to_rgba(hex_code: str, alpha: float) -> str:
     clean = hex_code.lstrip("#")

@@ -65,6 +65,7 @@ def render_page_background(enable_boot: bool = True) -> bool:
 
     style_block = f"""
     <style>
+      
       @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
       :root {{
@@ -175,6 +176,93 @@ def render_page_background(enable_boot: bool = True) -> bool:
       [data-testid="stVerticalBlockBorderWrapper"] {{ background:var(--bg-glass)!important; border:1px solid var(--border-gold)!important; border-radius:14px!important; }}
       textarea,input,[data-baseweb="select"]>div {{ background-color:rgba(8,13,19,.94)!important; border:1px solid rgba(189,159,103,.34)!important; color:#F8FAFC!important; border-radius:10px!important; }}
       button[kind="primary"] {{ background:linear-gradient(90deg,#1E2B33,#2C3E47 45%,#BD9F67)!important; color:#FFF!important; font-family:'Orbitron',sans-serif!important; border:1px solid #BD9F67!important; border-radius:10px!important; }}
+      /* Hide Streamlit Deploy button & top decoration line for native SaaS look */
+      [data-testid="stAppDeployButton"],
+      [data-testid="stDecoration"] {{
+        display: none !important;
+      }}
+
+      /* Crisp Glass KPI Metric Cards (Fixes floating plain numbers in Power BI, Audit & SFA) */
+      [data-testid="stMetric"] {{
+        background: linear-gradient(145deg, rgba(17, 25, 36, 0.96), rgba(10, 15, 23, 0.96)) !important;
+        border: 1px solid rgba(189, 159, 103, 0.30) !important;
+        border-top: 2.5px solid #BD9F67 !important;
+        border-radius: 12px !important;
+        padding: 14px 18px !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+      }}
+      [data-testid="stMetricLabel"] p {{
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 11px !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.08em !important;
+        color: #94A3B8 !important;
+      }}
+      [data-testid="stMetricValue"] {{
+        font-family: 'Orbitron', sans-serif !important;
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+        color: #F8FAFC !important;
+      }}
+
+      /* Tame oversized Orbitron h2/h3 subheaders so long titles never wrap awkwardly */
+      /* 4-Tier Visual Hierarchy for Headers & Subheaders */
+      
+      /* Tier 1 (st.title / h1): Gold-to-White Gradient Hero Title */
+      h1 {{
+        font-family: 'Orbitron', sans-serif !important;
+        font-size: 1.85rem !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.06em !important;
+        background: linear-gradient(90deg, #FFF3D6 0%, #BD9F67 55%, #00F5D4 100%) !important;
+        -webkit-background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        padding-bottom: 0.35rem !important;
+        border-bottom: 1px solid rgba(189, 159, 103, 0.35) !important;
+        margin-top: 1.2rem !important;
+        margin-bottom: 1rem !important;
+      }}
+
+      /* Tier 2 (st.header / h2): Major Stage Header — Gold Left Bar + Bottom Rule */
+      h2 {{
+        font-family: 'Orbitron', sans-serif !important;
+        font-size: 1.32rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.045em !important;
+        color: #F8FAFC !important;
+        border-left: 4px solid #BD9F67 !important;
+        border-bottom: 1px solid rgba(189, 159, 103, 0.18) !important;
+        background: linear-gradient(90deg, rgba(189, 159, 103, 0.10) 0%, transparent 65%) !important;
+        padding: 8px 14px !important;
+        border-radius: 0 8px 8px 0 !important;
+        margin-top: 1.6rem !important;
+        margin-bottom: 0.75rem !important;
+      }}
+
+      /* Tier 3 (st.subheader / h3): Module Subheader — Clean Sans-Serif + Cyan Accent Pill */
+      h3 {{
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        font-size: 1.08rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.015em !important;
+        color: #E2E8F0 !important;
+        border-left: 3px solid #00F5D4 !important;
+        padding-left: 11px !important;
+        margin-top: 1.15rem !important;
+        margin-bottom: 0.5rem !important;
+      }}
+
+      /* Tier 4 (#### markdown / h4): Card & Matrix Micro-Header — Monospace Gold Caps */
+      h4 {{
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 0.80rem !important;
+        font-weight: 700 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.12em !important;
+        color: #BD9F67 !important;
+        margin-top: 0.75rem !important;
+        margin-bottom: 0.4rem !important;
+      }}
     </style>
     """
 
