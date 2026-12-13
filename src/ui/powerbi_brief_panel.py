@@ -1,6 +1,9 @@
+import html as html_lib
+from typing import Callable
 import streamlit as st
 
 from src.agents.m0_powerbi_brief_agent import build_agentic_powerbi_brief
+from src.ui.presets import CATEGORY_PRESETS
 
 DEMAND_STATES = [
     "Irregular Demand (Afternoon Slump / Time-of-Day Peak)",
@@ -27,9 +30,43 @@ REGIONS = [
 ]
 
 
-def render_powerbi_brief_builder(selected_preset_name: str, demo_mode: bool = False) -> None:
-    with st.expander("Agentic Brief Builder: Power BI Semantic Tool-Calling + Kotler Framing", expanded=False):
-        st.caption("Queries SKU velocity, gross margin %, and stock cover days via Power BI tools, applies Kotler framing, and writes a campaign brief.")
+def _on_pbi_category_change() -> None:
+    """Instantly syncs the main workspace preset, palette, and benchmark when top picker changes."""
+    chosen = st.session_state["pbi_category_picker"]
+    preset = CATEGORY_PRESETS[chosen]
+    st.session_state["category_preset_select"] = chosen
+    st.session_state["sku_brief_box"] = preset["brief"]
+    st.session_state["brand_palette_box"] = preset["palette"]
+    st.session_state["market_leader_box"] = preset["market_leader"]
+    st.session_state["pop_pod_leader_input"] = preset["market_leader"]
+    # Clear old Power BI trace from previous category so stale ZestLeaf KPIs don't linger
+    st.session_state.pop("pbi_last_trace", None)
+    st.session_state.pop("custom_uploaded_uri", None)
+
+
+def render_powerbi_brief_builder(
+    selected_preset_name: str,
+    demo_mode: bool = False,
+    on_stage_change: Callable[[int | None], None] | None = None,
+) -> None:
+    preset_keys = list(CATEGORY_PRESETS.keys())
+    if "pbi_category_picker" not in st.session_state:
+        st.session_state["pbi_category_picker"] = (
+            selected_preset_name if selected_preset_name in preset_keys else preset_keys[0]
+        )
+
+    with st.expander("⚡ Agentic Brief Builder: Power BI Semantic Tool-Calling + Kotler Framing", expanded=False):
+        st.caption(
+            "Queries SKU velocity, gross margin %, and stock cover days via Power BI tools, "
+            "applies Kotler framing, and writes a commercially grounded campaign brief."
+        )
+
+        chosen_cat = st.selectbox(
+            "Target FMCG Category / Launch SKU",
+            preset_keys,
+            key="pbi_category_picker",
+            on_change=_on_pbi_category_change,
+        )
 
         c1, c2, c3, c4 = st.columns(4)
         with c1:
@@ -41,26 +78,42 @@ def render_powerbi_brief_builder(selected_preset_name: str, demo_mode: bool = Fa
         with c4:
             value_lever = st.selectbox("Customer Value Lever", VALUE_LEVERS, key="kotler_value_lever")
 
-        if st.button("Pull Power BI Signals & Auto-Build Brief", width="stretch", key="btn_pbi_brief"):
-            category_clean = selected_preset_name.split("(")[0].strip()
-            with st.spinner("Calling Power BI semantic tools and synthesizing brief..."):
-                result = build_agentic_powerbi_brief(
-                    category=category_clean,
+        if st.button("Pull Power BI Signals & Auto-Build Brief", use_container_width=True, key="btn_pbi_brief"):
+            if on_stage_change is not None:
+                on_stage_change(1)
+
+            cat_clean = chosen_cat.split("(")[0].strip()
+            with st.spinner(f"Calling Power BI semantic tools for {cat_clean}..."):
+                res = build_agentic_powerbi_brief(
+                    category=cat_clean,
                     channel=channel,
                     region=region,
                     demand_state=demand_state,
                     value_lever=value_lever,
                     demo_mode=demo_mode,
                 )
-                st.session_state["sku_brief_box"] = result["synthesized_brief"]
-                st.session_state["market_leader_box"] = result["recommended_benchmark"]
-                st.session_state["pop_pod_leader_input"] = result["recommended_benchmark"]
-                st.session_state["pbi_last_trace"] = result
-                st.rerun()
+                st.session_state["category_preset_select"] = chosen_cat
+                st.session_state["brand_palette_box"] = CATEGORY_PRESETS[chosen_cat]["palette"]
+                st.session_state["sku_brief_box"] = res["synthesized_brief"]
+                st.session_state["market_leader_box"] = res["recommended_benchmark"]
+                st.session_state["pop_pod_leader_input"] = res["recommended_benchmark"]
+                st.session_state["pbi_last_trace"] = res
+
+            if on_stage_change is not None:
+                on_stage_change(None)
+            st.rerun()
 
         trace_bundle = st.session_state.get("pbi_last_trace")
         if trace_bundle:
-            st.info(f"Commercial & Stock Guardrail Applied: {trace_bundle.get('commercial_guardrail', '')}")
+            guardrail_txt = html_lib.escape(str(trace_bundle.get("commercial_guardrail", "")))
+            st.markdown(
+                f"<div style='background:rgba(15,24,36,0.94);border:1px solid rgba(0,245,212,0.32);"
+                f"border-left:4px solid #00F5D4;border-radius:10px;padding:12px 16px;margin:8px 0 14px 0;'>"
+                f"<span style='font-family:\"Orbitron\",sans-serif;font-size:10.5px;font-weight:700;"
+                f"color:#00F5D4;letter-spacing:0.8px;'>COMMERCIAL &amp; STOCK GUARDRAIL APPLIED: </span>"
+                f"<span style='color:#E2E8F0;font-size:13.5px;'>{guardrail_txt}</span></div>",
+                unsafe_allow_html=True,
+            )
             traces = trace_bundle.get("tool_trace", [])
             if traces:
                 first_kpi = traces[0].get("output", {}).get("metrics", {})
@@ -70,5 +123,5 @@ def render_powerbi_brief_builder(selected_preset_name: str, demo_mode: bool = Fa
                     k2.metric("Weekly Velocity", f"{first_kpi.get('weekly_unit_velocity', '--')} u")
                     k3.metric("Stock Cover", f"{first_kpi.get('stock_cover_days', '--')} days")
                     k4.metric("Fill Rate", f"{first_kpi.get('fill_rate_pct', '--')}%")
-                with st.expander("Inspect Agent Tool-Call Trace", expanded=False):
+                with st.expander("Inspect Agent Tool-Call Trace (DAX & JSON Output)", expanded=False):
                     st.json(traces)

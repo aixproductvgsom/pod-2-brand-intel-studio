@@ -41,24 +41,52 @@
         "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
         "rival_avg_price_inr": 40,
         "rival_distribution_share_pct": 82.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 40.5,
+        "weekly_unit_velocity": 2380,
+        "stock_cover_days": 4.2,
+        "fill_rate_pct": 91.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 79.0
+      }
+    },
+    "Modern Trade Supermarket": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 41.0,
+        "weekly_unit_velocity": 980,
+        "stock_cover_days": 5.5,
+        "fill_rate_pct": 94.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 72.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "ZL-TG-250",
+        "sku_name": "ZestLeaf Tulsi-Ginger Sparkling Iced Tea (250ml Can)",
+        "mrp_inr": 40,
+        "gross_margin_pct": 42.5,
+        "weekly_unit_velocity": 3150,
+        "stock_cover_days": 6.8,
+        "fill_rate_pct": 95.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Coca-Cola & Pepsi (250ml/300ml Cans)",
+        "rival_avg_price_inr": 40,
+        "rival_distribution_share_pct": 70.0
       }
     }
   },
   "Packaged Snacks": {
     "Quick Commerce (10-Min)": {
-      "Metro Dark Stores": {
-        "sku_code": "CC-PM-080",
-        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
-        "mrp_inr": 99,
-        "gross_margin_pct": 51.0,
-        "weekly_unit_velocity": 2950,
-        "stock_cover_days": 7.2,
-        "fill_rate_pct": 97.0,
-        "stock_status": "HEALTHY_STOCK",
-        "top_rival": "Lay's India & Too Yumm",
-        "rival_avg_price_inr": 50,
-        "rival_distribution_share_pct": 71.0
-      },
       "Guwahati Urban Cluster": {
         "sku_code": "CC-PM-080",
         "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
@@ -71,11 +99,179 @@
         "top_rival": "Lay's India & Too Yumm",
         "rival_avg_price_inr": 50,
         "rival_distribution_share_pct": 79.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 51.0,
+        "weekly_unit_velocity": 2950,
+        "stock_cover_days": 7.2,
+        "fill_rate_pct": 97.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 71.0
+      }
+    },
+    "General Trade / Kirana": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 44.0,
+        "weekly_unit_velocity": 840,
+        "stock_cover_days": 4.6,
+        "fill_rate_pct": 91.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 85.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 45.5,
+        "weekly_unit_velocity": 1680,
+        "stock_cover_days": 5.1,
+        "fill_rate_pct": 93.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 80.0
+      }
+    },
+    "Modern Trade Supermarket": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 47.0,
+        "weekly_unit_velocity": 960,
+        "stock_cover_days": 6.0,
+        "fill_rate_pct": 95.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 74.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "CC-PM-080",
+        "sku_name": "CrunchCraft Peri-Peri Roasted Makhana (80g Pouch)",
+        "mrp_inr": 99,
+        "gross_margin_pct": 48.5,
+        "weekly_unit_velocity": 2410,
+        "stock_cover_days": 6.5,
+        "fill_rate_pct": 96.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Lay's India & Too Yumm",
+        "rival_avg_price_inr": 50,
+        "rival_distribution_share_pct": 72.0
+      }
+    }
+  },
+  "Personal Care": {
+    "Quick Commerce (10-Min)": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 58.5,
+        "weekly_unit_velocity": 940,
+        "stock_cover_days": 2.0,
+        "fill_rate_pct": 83.5,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 66.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 61.0,
+        "weekly_unit_velocity": 2760,
+        "stock_cover_days": 7.5,
+        "fill_rate_pct": 97.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 62.0
+      }
+    },
+    "General Trade / Kirana": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 52.0,
+        "weekly_unit_velocity": 610,
+        "stock_cover_days": 4.8,
+        "fill_rate_pct": 90.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 75.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 53.5,
+        "weekly_unit_velocity": 1180,
+        "stock_cover_days": 5.4,
+        "fill_rate_pct": 92.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 71.0
+      }
+    },
+    "Modern Trade Supermarket": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 55.0,
+        "weekly_unit_velocity": 820,
+        "stock_cover_days": 6.2,
+        "fill_rate_pct": 95.0,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 68.0
+      },
+      "Metro Dark Stores": {
+        "sku_code": "AS-NB-150",
+        "sku_name": "AuraSkin 5% Niacinamide & Rice Water Hydrating Gel Wash (150ml Tube)",
+        "mrp_inr": 249,
+        "gross_margin_pct": 56.5,
+        "weekly_unit_velocity": 1950,
+        "stock_cover_days": 7.0,
+        "fill_rate_pct": 96.5,
+        "stock_status": "HEALTHY_STOCK",
+        "top_rival": "Dove & Minimalist Cleansers",
+        "rival_avg_price_inr": 299,
+        "rival_distribution_share_pct": 65.0
       }
     }
   },
   "Fresh Dairy & Paneer": {
     "Quick Commerce (10-Min)": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "GA-MP-200",
+        "sku_name": "GauAmrit Malai Fresh Paneer (200g Pack)",
+        "mrp_inr": 95,
+        "gross_margin_pct": 31.5,
+        "weekly_unit_velocity": 1460,
+        "stock_cover_days": 1.3,
+        "fill_rate_pct": 79.0,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Amul Malai Paneer",
+        "rival_avg_price_inr": 92,
+        "rival_distribution_share_pct": 78.0
+      },
       "Metro Dark Stores": {
         "sku_code": "GA-MP-200",
         "sku_name": "GauAmrit Malai Fresh Paneer (200g Pack)",
@@ -93,6 +289,19 @@
   },
   "Coffee & Cold Brew": {
     "Quick Commerce (10-Min)": {
+      "Guwahati Urban Cluster": {
+        "sku_code": "MR-HC-200",
+        "sku_name": "Malnad Roast Hazelnut Cold Brew (200ml Bottle)",
+        "mrp_inr": 110,
+        "gross_margin_pct": 52.0,
+        "weekly_unit_velocity": 790,
+        "stock_cover_days": 2.2,
+        "fill_rate_pct": 85.0,
+        "stock_status": "LOW_STOCK_RISK",
+        "top_rival": "Nescafé Ready-to-Drink & Blue Tokai",
+        "rival_avg_price_inr": 120,
+        "rival_distribution_share_pct": 67.0
+      },
       "Metro Dark Stores": {
         "sku_code": "MR-HC-200",
         "sku_name": "Malnad Roast Hazelnut Cold Brew (200ml Bottle)",
@@ -102,7 +311,7 @@
         "stock_cover_days": 8.0,
         "fill_rate_pct": 98.0,
         "stock_status": "HEALTHY_STOCK",
-        "top_rival": "Nescafe Ready-to-Drink & Blue Tokai",
+        "top_rival": "Nescafé Ready-to-Drink & Blue Tokai",
         "rival_avg_price_inr": 120,
         "rival_distribution_share_pct": 64.0
       }
