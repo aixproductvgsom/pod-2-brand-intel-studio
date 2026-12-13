@@ -46,7 +46,6 @@ RULES_FILE = PROJECT_ROOT / "data" / "brand_guidelines" / "fmcg_claims_rules.md"
 
 
 def _format_latency(seconds_val: float) -> tuple[str, str]:
-    """Formats latency cleanly so multi-loop free-tier runs read gracefully."""
     s = float(seconds_val or 0.0)
     if s >= 60.0:
         mins = int(s // 60)
@@ -56,7 +55,6 @@ def _format_latency(seconds_val: float) -> tuple[str, str]:
 
 
 def _render_hud_section_title(stage_tag: str, title: str, subtitle: str = "") -> None:
-    """Renders distinct major stage headers with a gold spine, cyan stage badge, and muted subtitle."""
     sub_html = (
         f"<div style='font-family:\"Plus Jakarta Sans\",sans-serif;color:#94A3B8;"
         f"font-size:12.5px;margin-top:4px;line-height:1.45;'>{html_lib.escape(subtitle)}</div>"
@@ -79,7 +77,6 @@ def _render_hud_section_title(stage_tag: str, title: str, subtitle: str = "") ->
 
 
 def _render_cognitive_pipeline_ribbon(slot=None, running_stage: int | None = None) -> None:
-    """Renders and live-updates the 5-stage Cognitive Enterprise status strip."""
     target = slot if slot is not None else st
 
     has_bi = "pbi_last_trace" in st.session_state
@@ -145,16 +142,18 @@ def _shoot_hero_visuals(brief_text: str, palette_text: str, custom_dir: str = ""
     return {"1:1": uri, "9:16": uri, "16:9": uri} if uri else None
 
 
-def _run_creative_loop_stage(
+def _run_creative_and_photo_suite(
     brief_clean: str,
     palette_clean: str,
     max_rev: int,
+    use_ai: bool,
+    multi_angle: bool,
     is_demo: bool,
     ribbon_slot,
     loader_slot,
     live_box,
 ) -> bool:
-    """Executes Stage 02/03 creative drafting & compliance audit. Returns True on success."""
+    """Runs Creative Compliance Loop + AI Product Photo Shoot together."""
     _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=2)
 
     if is_demo:
@@ -181,6 +180,7 @@ def _run_creative_loop_stage(
         live_box.empty()
         st.session_state["last_result"] = DEMO_REPLAY_STATE
         st.session_state["last_elapsed"] = 3.20
+        st.session_state["hero_image_uri"] = None
         _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
         return True
 
@@ -245,6 +245,18 @@ def _run_creative_loop_stage(
         live_box.empty()
         st.session_state["last_result"] = result
         st.session_state["last_elapsed"] = round(time.perf_counter() - start_t, 2)
+
+        _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=3)
+        if use_ai:
+            with st.spinner("Shooting custom AI product photography for your SKU..."):
+                st.session_state["hero_image_uri"] = _shoot_hero_visuals(
+                    brief_clean,
+                    palette_clean,
+                    multi_angle=multi_angle,
+                )
+        else:
+            st.session_state["hero_image_uri"] = None
+
         _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
         return True
     except Exception as exc:
@@ -252,73 +264,29 @@ def _run_creative_loop_stage(
         live_box.empty()
         _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
         st.error(
-            f"API execution stopped: {exc}\n\n"
+            f"Creative suite stopped: {exc}\n\n"
             "Tip: Turn on 'Instant Demo Replay (0 API Calls)' in the left sidebar."
         )
         return False
 
 
-def _run_ai_photo_stage(
-    brief_clean: str,
-    palette_clean: str,
-    use_ai: bool,
-    multi_angle: bool,
-    is_demo: bool,
-    ribbon_slot,
-) -> None:
-    """Executes AI Product Photography independently."""
-    _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=3)
-    if is_demo or not use_ai:
-        st.session_state["hero_image_uri"] = None
-        if is_demo:
-            st.info("Demo mode active — using preset studio product mockups.")
-        else:
-            st.info("Custom AI Product Photo toggle is off — using preset studio mockups.")
-        _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
-        return
-
-    with st.spinner("Shooting custom AI product photography for your SKU..."):
-        suites = _shoot_hero_visuals(
-            brief_clean,
-            palette_clean,
-            multi_angle=multi_angle,
-        )
-        st.session_state["hero_image_uri"] = suites
-        if suites:
-            st.session_state.pop("custom_uploaded_uri", None)
-        else:
-            st.warning("Gemini Image endpoint unavailable/busy on current key; showing SKU-matched preset angles.")
-    _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
-
-
-def _run_pop_pod_stage(
+def _run_market_and_sfa_suite(
     brief_clean: str,
     leader_clean: str,
     is_demo: bool,
     ribbon_slot,
 ) -> None:
-    """Executes Stage 04 POP / POD benchmark independently."""
-    if not leader_clean:
-        st.warning("Enter a Market Standard Benchmark before running POP / POD.")
-        return
-    _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=4)
-    with st.spinner(f"Running POP & POD benchmark against {leader_clean}..."):
-        st.session_state["pop_pod_leader_input"] = leader_clean
-        st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
-            brief_clean,
-            leader_clean,
-            demo_mode=is_demo,
-        )
-    _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
+    """Runs POP / POD Benchmark + Field SFA Replenishment together."""
+    if leader_clean:
+        _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=4)
+        with st.spinner(f"Running POP & POD benchmark against {leader_clean}..."):
+            st.session_state["pop_pod_leader_input"] = leader_clean
+            st.session_state["pop_pod_result"] = generate_pop_pod_analysis(
+                brief_clean,
+                leader_clean,
+                demo_mode=is_demo,
+            )
 
-
-def _run_sfa_stage(
-    brief_clean: str,
-    leader_clean: str,
-    is_demo: bool,
-    ribbon_slot,
-) -> None:
-    """Executes Stage 05 Field SFA replenishment plan independently."""
     _render_cognitive_pipeline_ribbon(slot=ribbon_slot, running_stage=5)
     try:
         from src.agents.m3_sfa_replenishment import generate_sfa_action_plan
@@ -336,6 +304,7 @@ def _run_sfa_stage(
             )
     except Exception as exc:
         st.warning(f"Field SFA plan unavailable: {exc}")
+
     _render_cognitive_pipeline_ribbon(slot=ribbon_slot)
 
 
@@ -484,8 +453,9 @@ if "brand_palette_box" not in st.session_state:
     st.session_state["brand_palette_box"] = CATEGORY_PRESETS[first_category]["palette"]
 if "market_leader_box" not in st.session_state:
     st.session_state["market_leader_box"] = CATEGORY_PRESETS[first_category]["market_leader"]
+if "active_module_focus" not in st.session_state:
+    st.session_state["active_module_focus"] = "creative"
 
-# Top Workspace Switcher + 5-Stage Cognitive Enterprise Pipeline Ribbon
 NAV_OPTIONS = ["Creative & Compliance Studio", "Rulebook Sandbox (Assessor)"]
 nav_col, _ = st.columns([1.2, 1])
 with nav_col:
@@ -552,39 +522,26 @@ else:
                 placeholder="e.g., Coca-Cola & Pepsi, Lay's India, Amul...",
             )
 
-    # Individual Start Buttons per Module + Full Sequence Option
-    st.markdown("**Individual Module Start Controls** · *Click any module button to run it on its own*")
-    b1, b2, b3, b4, b5 = st.columns([1.25, 1.15, 1.1, 1.1, 1.1], gap="small")
+    # Grouped Action Buttons: keeps related modules paired cleanly
+    b1, b2, b3 = st.columns([1.3, 1.3, 1.0], gap="medium")
     with b1:
-        btn_creative = st.button(
-            "1. Start Creative Audit",
+        btn_creative_suite = st.button(
+            "Run Creative & AI Photo Suite",
             type="primary",
             use_container_width=True,
-            key="btn_start_creative",
+            key="btn_group_creative",
         )
     with b2:
-        btn_photo = st.button(
-            "2. Start AI Photo Shoot",
+        btn_strategy_suite = st.button(
+            "Run POP/POD & SFA Strategy",
             use_container_width=True,
-            key="btn_start_photo",
+            key="btn_group_strategy",
         )
     with b3:
-        btn_pop_pod = st.button(
-            "3. Start POP / POD",
+        btn_full_suite = st.button(
+            "Run Full Suite",
             use_container_width=True,
-            key="btn_start_pop_pod",
-        )
-    with b4:
-        btn_sfa = st.button(
-            "4. Start Field SFA",
-            use_container_width=True,
-            key="btn_start_sfa",
-        )
-    with b5:
-        btn_run_all = st.button(
-            "Run All Stages",
-            use_container_width=True,
-            key="btn_start_all",
+            key="btn_group_full",
         )
 
     loader_slot = st.empty()
@@ -594,153 +551,100 @@ else:
     palette_clean = brand_palette.strip()
     leader_clean = market_leader.strip()
 
-    if btn_creative:
+    if btn_creative_suite:
         if not brief_clean:
             st.warning("Enter an SKU campaign brief before running.")
         else:
+            st.session_state["active_module_focus"] = "creative"
             st.session_state.pop("last_result", None)
             st.session_state.pop("custom_uploaded_uri", None)
-            st.session_state.pop("outcome_saved_this_run", None)
-            ok = _run_creative_loop_stage(
+            _run_creative_and_photo_suite(
                 brief_clean,
                 palette_clean,
                 max_revisions,
+                use_ai_image,
+                multi_angle_ai,
                 demo_mode,
                 ribbon_slot,
                 loader_slot,
                 live_box,
             )
-            if ok:
-                st.rerun()
-
-    if btn_photo:
-        if not brief_clean:
-            st.warning("Enter an SKU campaign brief before running.")
-        else:
-            _run_ai_photo_stage(
-                brief_clean,
-                palette_clean,
-                use_ai_image,
-                multi_angle_ai,
-                demo_mode,
-                ribbon_slot,
-            )
             st.rerun()
 
-    if btn_pop_pod:
+    if btn_strategy_suite:
         if not brief_clean:
             st.warning("Enter an SKU campaign brief before running.")
         else:
-            _run_pop_pod_stage(brief_clean, leader_clean, demo_mode, ribbon_slot)
+            st.session_state["active_module_focus"] = "strategy"
+            st.session_state.pop("pop_pod_result", None)
+            st.session_state.pop("sfa_plan_result", None)
+            st.session_state.pop("outcome_saved_this_run", None)
+            _run_market_and_sfa_suite(brief_clean, leader_clean, demo_mode, ribbon_slot)
             st.rerun()
 
-    if btn_sfa:
+    if btn_full_suite:
         if not brief_clean:
             st.warning("Enter an SKU campaign brief before running.")
         else:
-            _run_sfa_stage(brief_clean, leader_clean, demo_mode, ribbon_slot)
-            st.rerun()
-
-    if btn_run_all:
-        if not brief_clean:
-            st.warning("Enter an SKU campaign brief before running.")
-        else:
+            st.session_state["active_module_focus"] = "all"
             st.session_state.pop("last_result", None)
             st.session_state.pop("pop_pod_result", None)
             st.session_state.pop("sfa_plan_result", None)
             st.session_state.pop("custom_uploaded_uri", None)
             st.session_state.pop("outcome_saved_this_run", None)
 
-            ok = _run_creative_loop_stage(
+            ok = _run_creative_and_photo_suite(
                 brief_clean,
                 palette_clean,
                 max_revisions,
+                use_ai_image,
+                multi_angle_ai,
                 demo_mode,
                 ribbon_slot,
                 loader_slot,
                 live_box,
             )
             if ok:
-                _run_ai_photo_stage(
-                    brief_clean,
-                    palette_clean,
-                    use_ai_image,
-                    multi_angle_ai,
-                    demo_mode,
-                    ribbon_slot,
-                )
-                if leader_clean:
-                    _run_pop_pod_stage(brief_clean, leader_clean, demo_mode, ribbon_slot)
-                _run_sfa_stage(brief_clean, leader_clean, demo_mode, ribbon_slot)
+                _run_market_and_sfa_suite(brief_clean, leader_clean, demo_mode, ribbon_slot)
                 st.rerun()
 
-    # Standalone AI Photo preview if shot before running Creative Audit
-    if "last_result" not in st.session_state and st.session_state.get("hero_image_uri"):
-        _render_hud_section_title(
-            "STAGE 03B // AI PRODUCT PHOTOGRAPHY PREVIEW",
-            "Generated SKU Studio Shots",
-            "Ready to composite into your ad suite once you run 1. Start Creative Audit.",
-        )
-        preview_map = st.session_state["hero_image_uri"]
-        p_cols = st.columns(3, gap="medium")
-        for col, ratio in zip(p_cols, ("1:1", "9:16", "16:9")):
-            uri = preview_map.get(ratio) if isinstance(preview_map, dict) else preview_map
-            with col:
-                st.caption(f"Angle ({ratio})")
-                if uri:
-                    st.image(uri, use_container_width=True)
+    focus = st.session_state.get("active_module_focus", "creative")
+    has_creative = "last_result" in st.session_state
+    has_strategy = ("pop_pod_result" in st.session_state) or (
+        "sfa_plan_result" in st.session_state or st.session_state.get("outcome_saved_this_run", False)
+    )
 
-    # Post-Run Command Center (With Instant Result Sub-Navigation)
-    if "last_result" in st.session_state:
-        res = st.session_state["last_result"]
-        elapsed = st.session_state.get("last_elapsed", 0)
-        draft = res.get("current_draft")
-        lat_str, lat_note = _format_latency(elapsed)
-
+    if has_creative or has_strategy:
         st.divider()
-        m1, m2, m3 = st.columns(3)
-        m1.metric(
-            "Final Compliance Status",
-            res["status"],
-            delta="100% FSSAI & ASCI Verified" if res["status"] == "PASS" else "Action Required",
+        view_choice = st.radio(
+            "Displayed Module Group",
+            ["Current Group Only", "Show All Generated Outputs"],
+            horizontal=True,
+            key="module_display_filter",
         )
-        m2.metric(
-            "Self-Correction Loops",
-            f"{res['revision_count']} attempt(s)",
-            delta="Autonomous RAG Healing" if res["revision_count"] > 1 else "First-Pass Clean",
-        )
-        m3.metric("Total Pipeline Time", lat_str, delta=lat_note, delta_color="off")
+        show_both_groups = (focus == "all") or (view_choice == "Show All Generated Outputs")
+        show_creative = has_creative and (show_both_groups or focus == "creative")
+        show_strategy = has_strategy and (show_both_groups or focus == "strategy")
 
-        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+        if show_creative:
+            res = st.session_state["last_result"]
+            elapsed = st.session_state.get("last_elapsed", 0)
+            draft = res.get("current_draft")
+            lat_str, lat_note = _format_latency(elapsed)
 
-        RESULT_VIEWS = [
-            "All Sections (Full Scroll)",
-            "01 · Compliance Audit Trail",
-            "02 · A/B Arena & Ad Mockups",
-            "03 · POP / POD Benchmark",
-            "04 · Field SFA & Memory",
-        ]
-        if hasattr(st, "segmented_control"):
-            result_section = st.segmented_control(
-                "Jump to Output Stage",
-                RESULT_VIEWS,
-                default=RESULT_VIEWS[0],
-                label_visibility="collapsed",
-                key="result_stage_switcher",
-            ) or RESULT_VIEWS[0]
-        else:
-            result_section = st.radio(
-                "Jump to Output Stage",
-                RESULT_VIEWS,
-                horizontal=True,
-                label_visibility="collapsed",
-                key="result_stage_switcher",
+            m1, m2, m3 = st.columns(3)
+            m1.metric(
+                "Final Compliance Status",
+                res["status"],
+                delta="100% FSSAI & ASCI Verified" if res["status"] == "PASS" else "Action Required",
             )
+            m2.metric(
+                "Self-Correction Loops",
+                f"{res['revision_count']} attempt(s)",
+                delta="Autonomous RAG Healing" if res["revision_count"] > 1 else "First-Pass Clean",
+            )
+            m3.metric("Total Pipeline Time", lat_str, delta=lat_note, delta_color="off")
 
-        show_all = result_section == "All Sections (Full Scroll)"
-
-        # SECTION 1: COMPLIANCE TELEMETRY & AUDIT LOGS
-        if show_all or result_section.startswith("01"):
             _render_hud_section_title(
                 "STAGE 02 // REGULATORY GOVERNANCE",
                 "Self-Auditing Trail (Drafter ↔ Critic RAG Loop)",
@@ -751,144 +655,130 @@ else:
             for entry in res.get("audit_log", []):
                 is_pass = entry["status"] == "PASS"
                 badge = "PASS" if is_pass else f"FAIL ({', '.join(entry['violated_rule_ids'])})"
-                with st.expander(f"Attempt #{entry['attempt']} — {badge}", expanded=not is_pass or len(res.get("audit_log", [])) == 1):
+                with st.expander(
+                    f"Attempt #{entry['attempt']} — {badge}",
+                    expanded=not is_pass or len(res.get("audit_log", [])) == 1,
+                ):
                     if is_pass:
                         st.success(entry["feedback"])
                     else:
                         st.warning(entry["feedback"])
 
-        # SECTION 2: A/B VARIANT STUDIO & MULTI-FORMAT VISUAL MOCKUPS
-        if draft and (show_all or result_section.startswith("02")):
-            _render_hud_section_title(
-                "STAGE 03 // CREATIVE & CONVERSION PREDICTION",
-                "A/B Hook Split-Testing Studio",
-                "Pre-flight CTR, 3-second scroll-stop hold, and Kotler value-lever comparison.",
-            )
-            promoted_hook = render_ab_testing_arena(draft, brand_palette, sku_brief)
+            if draft:
+                _render_hud_section_title(
+                    "STAGE 03 // CREATIVE & CONVERSION PREDICTION",
+                    "A/B Hook Split-Testing Studio",
+                    "Pre-flight CTR, 3-second scroll-stop hold, and Kotler value-lever comparison.",
+                )
+                promoted_hook = render_ab_testing_arena(draft, brand_palette, sku_brief)
 
-            safe_copy = html_lib.escape(draft["promo_copy"])
-            st.markdown(
-                f"<div style='background:rgba(18,26,36,0.94);border:1px solid rgba(189,159,103,0.34);"
-                f"border-left:4px solid #BD9F67;border-radius:12px;padding:16px 20px;margin:14px 0 22px 0;'>"
-                f"<div style='font-family:\"Orbitron\",sans-serif;font-size:11px;font-weight:700;"
-                f"color:#BD9F67;letter-spacing:1px;margin-bottom:6px;'>PRIMARY AD COPY &amp; MANDATORY FOOTNOTES</div>"
-                f"<div style='color:#F1F5F9;font-size:14px;line-height:1.6;'>{safe_copy}</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+                safe_copy = html_lib.escape(draft["promo_copy"])
+                st.markdown(
+                    f"<div style='background:rgba(18,26,36,0.94);border:1px solid rgba(189,159,103,0.34);"
+                    f"border-left:4px solid #BD9F67;border-radius:12px;padding:16px 20px;margin:14px 0 22px 0;'>"
+                    f"<div style='font-family:\"Orbitron\",sans-serif;font-size:11px;font-weight:700;"
+                    f"color:#BD9F67;letter-spacing:1px;margin-bottom:6px;'>PRIMARY AD COPY &amp; MANDATORY FOOTNOTES</div>"
+                    f"<div style='color:#F1F5F9;font-size:14px;line-height:1.6;'>{safe_copy}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
 
-            _render_hud_section_title(
-                "STAGE 03B // OMNI-CHANNEL VISUAL EXECUTION",
-                "Brand-Locked Creative Suite (1:1 · 9:16 · 16:9)",
-                "Bespoke product photography composited with approved brand hex tokens and statutory FSSAI zones.",
-            )
+                _render_hud_section_title(
+                    "STAGE 03B // OMNI-CHANNEL VISUAL EXECUTION",
+                    "Brand-Locked Creative Suite (1:1 · 9:16 · 16:9)",
+                    "Bespoke product photography composited with approved brand hex tokens and statutory FSSAI zones.",
+                )
 
-            with st.expander("Customize Product Photography (AI Art Direction or Upload Pack Photo)", expanded=False):
-                vc1, vc2 = st.columns([2.2, 1])
-                with vc1:
-                    custom_art_dir = st.text_input(
-                        "Custom Studio Art Direction",
-                        placeholder="e.g., Chilled slim aluminum can surrounded by fresh tulsi leaves, ginger slices, moody rim light",
-                        key="custom_photo_prompt",
-                    )
-                with vc2:
-                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-                    if st.button("Re-Shoot AI Photo", use_container_width=True):
-                        with st.spinner("Rendering bespoke AI product photography..."):
-                            suites = _shoot_hero_visuals(
-                                sku_brief.strip(),
-                                brand_palette.strip(),
-                                custom_dir=custom_art_dir,
-                                multi_angle=multi_angle_ai,
-                            )
-                            if suites:
-                                st.session_state.pop("custom_uploaded_uri", None)
-                                st.session_state["hero_image_uri"] = suites
-                            else:
-                                st.warning("Gemini Image endpoint busy on current key; showing SKU-matched preset angles.")
+                with st.expander("Customize Product Photography (AI Art Direction or Upload Pack Photo)", expanded=False):
+                    vc1, vc2 = st.columns([2.2, 1])
+                    with vc1:
+                        custom_art_dir = st.text_input(
+                            "Custom Studio Art Direction",
+                            placeholder="e.g., Chilled slim aluminum can surrounded by fresh tulsi leaves, ginger slices, moody rim light",
+                            key="custom_photo_prompt",
+                        )
+                    with vc2:
+                        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                        if st.button("Re-Shoot AI Photo", use_container_width=True):
+                            with st.spinner("Rendering bespoke AI product photography..."):
+                                suites = _shoot_hero_visuals(
+                                    sku_brief.strip(),
+                                    brand_palette.strip(),
+                                    custom_dir=custom_art_dir,
+                                    multi_angle=multi_angle_ai,
+                                )
+                                if suites:
+                                    st.session_state.pop("custom_uploaded_uri", None)
+                                    st.session_state["hero_image_uri"] = suites
+                                else:
+                                    st.warning("Gemini Image endpoint busy on current key; showing SKU-matched preset angles.")
 
-                up_col1, up_col2 = st.columns([3, 1])
-                with up_col1:
-                    uploaded_pack = st.file_uploader(
-                        "Or upload your own SKU product photo (PNG / JPG — overrides AI/preset photo immediately)",
-                        type=["png", "jpg", "jpeg", "webp"],
-                        key="custom_pack_upload",
-                    )
-                with up_col2:
-                    st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-                    if st.button("Clear Uploaded Photo", use_container_width=True):
-                        st.session_state.pop("custom_uploaded_uri", None)
+                    up_col1, up_col2 = st.columns([3, 1])
+                    with up_col1:
+                        uploaded_pack = st.file_uploader(
+                            "Or upload your own SKU product photo (PNG / JPG — overrides AI/preset photo immediately)",
+                            type=["png", "jpg", "jpeg", "webp"],
+                            key="custom_pack_upload",
+                        )
+                    with up_col2:
+                        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+                        if st.button("Clear Uploaded Photo", use_container_width=True):
+                            st.session_state.pop("custom_uploaded_uri", None)
 
-                if uploaded_pack is not None:
-                    b64_str = base64.b64encode(uploaded_pack.getvalue()).decode("utf-8")
-                    data_uri = f"data:{uploaded_pack.type};base64,{b64_str}"
-                    st.session_state["custom_uploaded_uri"] = {
-                        "1:1": data_uri,
-                        "9:16": data_uri,
-                        "16:9": data_uri,
-                    }
+                    if uploaded_pack is not None:
+                        b64_str = base64.b64encode(uploaded_pack.getvalue()).decode("utf-8")
+                        data_uri = f"data:{uploaded_pack.type};base64,{b64_str}"
+                        st.session_state["custom_uploaded_uri"] = {
+                            "1:1": data_uri,
+                            "9:16": data_uri,
+                            "16:9": data_uri,
+                        }
 
-            # Uploaded packshot always takes highest priority over AI/stock fallback
-            active_hero_uri = st.session_state.get("custom_uploaded_uri") or st.session_state.get("hero_image_uri")
+                active_hero_uri = st.session_state.get("custom_uploaded_uri") or st.session_state.get("hero_image_uri")
 
-            specs_by_ratio = {s["aspect_ratio"]: dict(s) for s in draft["format_specs"]}
-            if promoted_hook:
-                for ratio_key in specs_by_ratio:
-                    specs_by_ratio[ratio_key]["headline"] = promoted_hook
+                specs_by_ratio = {s["aspect_ratio"]: dict(s) for s in draft["format_specs"]}
+                if promoted_hook:
+                    for ratio_key in specs_by_ratio:
+                        specs_by_ratio[ratio_key]["headline"] = promoted_hook
 
-            row1_left, row1_right = st.columns([1.15, 0.85], gap="large")
-            if "1:1" in specs_by_ratio:
-                with row1_left:
-                    st.caption("Instagram & Quick-Commerce Feed (1:1)")
-                    mockups_ui.render_ad_mockup(specs_by_ratio["1:1"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
-                    with st.expander("Art Director Spec (1:1)"):
-                        st.caption(specs_by_ratio["1:1"]["visual_layout"])
+                row1_left, row1_right = st.columns([1.15, 0.85], gap="large")
+                if "1:1" in specs_by_ratio:
+                    with row1_left:
+                        st.caption("Instagram & Quick-Commerce Feed (1:1)")
+                        mockups_ui.render_ad_mockup(specs_by_ratio["1:1"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
+                        with st.expander("Art Director Spec (1:1)"):
+                            st.caption(specs_by_ratio["1:1"]["visual_layout"])
 
-            if "9:16" in specs_by_ratio:
-                with row1_right:
-                    st.caption("Stories & Reels Full-Screen Poster (9:16)")
-                    mockups_ui.render_ad_mockup(specs_by_ratio["9:16"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
-                    with st.expander("Art Director Spec (9:16)"):
-                        st.caption(specs_by_ratio["9:16"]["visual_layout"])
+                if "9:16" in specs_by_ratio:
+                    with row1_right:
+                        st.caption("Stories & Reels Full-Screen Poster (9:16)")
+                        mockups_ui.render_ad_mockup(specs_by_ratio["9:16"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
+                        with st.expander("Art Director Spec (9:16)"):
+                            st.caption(specs_by_ratio["9:16"]["visual_layout"])
 
-            if "16:9" in specs_by_ratio:
-                st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-                st.caption("Web Hero & YouTube Masthead Banner (16:9)")
-                mockups_ui.render_ad_mockup(specs_by_ratio["16:9"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
-                with st.expander("Art Director Spec (16:9)"):
-                    st.caption(specs_by_ratio["16:9"]["visual_layout"])
+                if "16:9" in specs_by_ratio:
+                    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+                    st.caption("Web Hero & YouTube Masthead Banner (16:9)")
+                    mockups_ui.render_ad_mockup(specs_by_ratio["16:9"], brand_palette, sku_brief, hero_image_uri=active_hero_uri)
+                    with st.expander("Art Director Spec (16:9)"):
+                        st.caption(specs_by_ratio["16:9"]["visual_layout"])
 
-            st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
-            st.download_button(
-                label="Download Compliant Creative Pack (JSON)",
-                data=json.dumps(draft, indent=2),
-                file_name="compliant_creative_pack.json",
-                mime="application/json",
-            )
+                st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+                st.download_button(
+                    label="Download Compliant Creative Pack (JSON)",
+                    data=json.dumps(draft, indent=2),
+                    file_name="compliant_creative_pack.json",
+                    mime="application/json",
+                )
 
-        # SECTION 3: POP / POD COMPETITIVE BENCHMARK
-        if show_all or result_section.startswith("03"):
-            render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
-
-        # SECTION 4: FIELD SALES (SFA) REPLENISHMENT & COGNITIVE MEMORY
-        if (show_all or result_section.startswith("04")) and render_sfa_and_learning_section is not None:
-            render_sfa_and_learning_section(
-                category_name=st.session_state.get("category_preset_select", first_category),
-                current_brief=sku_brief,
-                market_leader=market_leader,
-                draft=draft,
-                demo_mode=demo_mode,
-            )
-
-    # Allows running POP/POD or Field SFA independently even before running Creative Audit
-    else:
-        if "pop_pod_result" in st.session_state:
-            render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
-        if ("sfa_plan_result" in st.session_state or st.session_state.get("outcome_saved_this_run")) and render_sfa_and_learning_section is not None:
-            render_sfa_and_learning_section(
-                category_name=st.session_state.get("category_preset_select", first_category),
-                current_brief=sku_brief,
-                market_leader=market_leader,
-                draft=None,
-                demo_mode=demo_mode,
-            )
+        if show_strategy:
+            if "pop_pod_result" in st.session_state:
+                render_pop_pod_section(market_leader, sku_brief, demo_mode=demo_mode)
+            if ("sfa_plan_result" in st.session_state or st.session_state.get("outcome_saved_this_run")) and render_sfa_and_learning_section is not None:
+                render_sfa_and_learning_section(
+                    category_name=st.session_state.get("category_preset_select", first_category),
+                    current_brief=sku_brief,
+                    market_leader=market_leader,
+                    draft=(st.session_state.get("last_result") or {}).get("current_draft"),
+                    demo_mode=demo_mode,
+                )
