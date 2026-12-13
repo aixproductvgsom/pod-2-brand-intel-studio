@@ -78,8 +78,8 @@ def _render_hud_section_title(stage_tag: str, title: str, subtitle: str = "") ->
     )
 
 
+# Renders and live-updates the 5-stage Cognitive Enterprise status strip
 def _render_cognitive_pipeline_ribbon(slot=None, running_stage: int | None = None) -> None:
-    """Renders and live-updates the 5-stage Cognitive Enterprise status strip."""
     target = slot if slot is not None else st
 
     has_bi = "pbi_last_trace" in st.session_state
@@ -90,45 +90,45 @@ def _render_cognitive_pipeline_ribbon(slot=None, running_stage: int | None = Non
     mem_count = len(load_memories())
 
     stages = [
-        (1, "01 OBSERVE", "Power BI & Shelf KPIs", has_bi or has_res),
-        (2, "02 AUDIT", "FAISS RAG & Critic Gate", res_passed),
-        (3, "03 PREDICT", "A/B CTR & Ad Suite", has_res),
-        (4, "04 POSITION", "POP / POD Benchmark", has_pop),
-        (5, "05 ACT & LEARN", f"Field SFA & Memory ({mem_count})" if mem_count else "Field SFA & Memory", has_sfa),
+        (1, "01 // OBSERVE", "Power BI & Shelf KPIs", has_bi or has_res),
+        (2, "02 // AUDIT", "FAISS RAG & Critic Gate", res_passed),
+        (3, "03 // PREDICT", "A/B CTR & Ad Suite", has_res),
+        (4, "04 // POSITION", "POP / POD Benchmark", has_pop),
+        (5, "05 // ACT & LEARN", f"Field SFA & Memory ({mem_count})" if mem_count else "Field SFA & Memory", has_sfa),
     ]
 
     cards_html = []
     for idx, code, desc, done in stages:
         is_running = running_stage == idx
         if is_running:
-            bd = "#FACC15"
-            bg = "linear-gradient(145deg, rgba(250,204,21,0.20), rgba(12,20,30,0.95))"
+            bd = "rgba(250, 204, 21, 0.85)"
+            bg = "linear-gradient(145deg, rgba(250,204,21,0.16), rgba(13,20,30,0.96))"
             dot = "#FDE047"
-            status_lbl = "RUNNING..."
+            status_lbl = "RUNNING"
         elif done:
-            bd = "#10B981"
-            bg = "linear-gradient(145deg, rgba(16,185,129,0.16), rgba(12,20,30,0.94))"
+            bd = "rgba(16, 185, 129, 0.75)"
+            bg = "linear-gradient(145deg, rgba(16,185,129,0.15), rgba(13,20,30,0.96))"
             dot = "#34D399"
             status_lbl = "ACTIVE"
         else:
-            bd = "rgba(189,159,103,0.26)"
-            bg = "rgba(13,20,29,0.86)"
+            bd = "rgba(189, 159, 103, 0.24)"
+            bg = "linear-gradient(145deg, rgba(17,25,36,0.92), rgba(11,16,24,0.92))"
             dot = "#64748B"
             status_lbl = "READY"
 
         cards_html.append(
-            f"<div style='flex:1;min-width:145px;background:{bg};border:1px solid {bd};"
-            f"border-radius:10px;padding:9px 12px;transition:all 0.25s ease;'>"
-            f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;'>"
-            f"<span style='font-family:\"Orbitron\",sans-serif;font-size:10.5px;font-weight:800;color:#BD9F67;letter-spacing:0.8px;'>{code}</span>"
-            f"<span style='font-family:\"JetBrains Mono\",monospace;font-size:9px;font-weight:700;color:{dot};'>&bull; {status_lbl}</span>"
+            f"<div style='flex:1;min-width:160px;background:{bg};border:1px solid {bd};"
+            f"border-radius:12px;padding:12px 16px;box-shadow:0 6px 18px rgba(0,0,0,0.28);transition:all 0.25s ease;'>"
+            f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;'>"
+            f"<span style='font-family:\"JetBrains Mono\",monospace;font-size:10.5px;font-weight:700;color:#BD9F67;letter-spacing:0.9px;'>{code}</span>"
+            f"<span style='font-family:\"JetBrains Mono\",monospace;font-size:9.5px;font-weight:700;color:{dot};letter-spacing:0.5px;'>&bull; {status_lbl}</span>"
             f"</div>"
-            f"<div style='font-size:11.5px;font-weight:600;color:#E2E8F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{desc}</div>"
+            f"<div style='font-family:\"Space Grotesk\",\"Inter\",sans-serif;font-size:13px;font-weight:600;color:#F1F5F9;letter-spacing:0.1px;'>{desc}</div>"
             f"</div>"
         )
 
     target.markdown(
-        f"<div style='display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px 0;'>{''.join(cards_html)}</div>",
+        f"<div style='display:flex;gap:12px;flex-wrap:wrap;margin:10px 0 20px 0;'>{''.join(cards_html)}</div>",
         unsafe_allow_html=True,
     )
 

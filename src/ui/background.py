@@ -263,6 +263,132 @@ def render_page_background(enable_boot: bool = True) -> bool:
         margin-top: 0.75rem !important;
         margin-bottom: 0.4rem !important;
       }}
+      /* ==========================================================================
+         WORLD-CLASS ENTERPRISE TYPOGRAPHY, MARGINS & PADDING SYSTEM
+         ========================================================================== */
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+      /* 1. Centered Macro Layout & Breathing Gutters */
+      .block-container {{
+        max-width: 1340px !important;
+        padding-top: 1.6rem !important;
+        padding-bottom: 4.5rem !important;
+        padding-left: 2.4rem !important;
+        padding-right: 2.4rem !important;
+      }}
+
+      /* 2. Global Body Copy & Clean Readability */
+      html, body, [class*="css"], p, li, div {{
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }}
+
+      /* 3. Spacious Bordered Glass Containers (Fixes cramped form walls) */
+      [data-testid="stVerticalBlockBorderWrapper"] > div {{
+        background: linear-gradient(160deg, rgba(16, 23, 33, 0.92) 0%, rgba(10, 15, 22, 0.95) 100%) !important;
+        border: 1px solid rgba(189, 159, 103, 0.26) !important;
+        border-radius: 16px !important;
+        padding: 22px 26px !important;
+        margin-top: 6px !important;
+        margin-bottom: 16px !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38) !important;
+      }}
+
+      /* 4. Expander Drawer Polish (Power BI Builder, Photo Studio, Audit Logs) */
+      [data-testid="stExpander"] {{
+        background: rgba(14, 21, 30, 0.90) !important;
+        border: 1px solid rgba(189, 159, 103, 0.25) !important;
+        border-radius: 13px !important;
+        margin-bottom: 16px !important;
+        overflow: hidden !important;
+      }}
+      [data-testid="stExpander"] summary {{
+        padding: 13px 18px !important;
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-size: 0.95rem !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.02em !important;
+        color: #F1F5F9 !important;
+      }}
+      [data-testid="stExpanderDetails"] {{
+        padding: 10px 20px 20px 20px !important;
+      }}
+
+      /* 5. Crisp Robotic Micro-Labels Above Every Input */
+      [data-testid="stWidgetLabel"] p {{
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 0.74rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.075em !important;
+        color: #CBD5E1 !important;
+        margin-bottom: 6px !important;
+      }}
+
+      /* 6. Inputs, Textareas & Selectboxes — Generous Internal Padding & Line Height */
+      [data-baseweb="input"] > div,
+      [data-baseweb="select"] > div,
+      [data-baseweb="textarea"] {{
+        background-color: rgba(8, 13, 20, 0.88) !important;
+        border: 1px solid rgba(148, 163, 184, 0.26) !important;
+        border-radius: 10px !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+      }}
+      [data-baseweb="input"]:focus-within > div,
+      [data-baseweb="select"]:focus-within > div,
+      [data-baseweb="textarea"]:focus-within {{
+        border-color: #BD9F67 !important;
+        box-shadow: 0 0 0 2px rgba(189, 159, 103, 0.18) !important;
+      }}
+      textarea, input[type="text"] {{
+        font-family: 'Inter', sans-serif !important;
+        font-size: 0.91rem !important;
+        line-height: 1.58 !important;
+        color: #F1F5F9 !important;
+        padding: 10px 13px !important;
+      }}
+
+      /* 7. Technical Numbers on KPI Cards (Space Grotesk instead of stretched Orbitron) */
+      [data-testid="stMetric"] {{
+        padding: 16px 20px !important;
+        border-radius: 13px !important;
+      }}
+      [data-testid="stMetricValue"] {{
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-size: 1.72rem !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.02em !important;
+        color: #F8FAFC !important;
+      }}
+
+      /* 8. Primary & Secondary Buttons — Sleek Height, Letter-Spacing & Hover Lift */
+      .stButton > button {{
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-weight: 600 !important;
+        font-size: 0.94rem !important;
+        letter-spacing: 0.03em !important;
+        border-radius: 11px !important;
+        padding: 0.62rem 1.25rem !important;
+        min-height: 46px !important;
+        margin-top: 4px !important;
+        transition: transform 0.15s ease, box-shadow 0.2s ease !important;
+      }}
+      .stButton > button:hover {{
+        transform: translateY(-1px) !important;
+      }}
+
+      /* 9. Sidebar Spacing & Clean Typography */
+      [data-testid="stSidebar"] .block-container {{
+        padding: 1.6rem 1.25rem !important;
+      }}
+      [data-testid="stSidebar"] h3 {{
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-size: 1.05rem !important;
+        letter-spacing: 0.04em !important;
+        text-transform: uppercase !important;
+        border-left: 3px solid #BD9F67 !important;
+        padding-left: 10px !important;
+      }}
     </style>
     """
 
